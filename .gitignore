@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+logs/
+data/*.db
+data/*.db-wal
+data/*.db-shm
