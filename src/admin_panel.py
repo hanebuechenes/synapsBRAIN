@@ -597,7 +597,14 @@ async function loadCurationStatus() {
     if (elP) elP.textContent = lr.pruned ?? 0;
     if (elG) elG.textContent = lr.generated ?? 0;
     if (elT) elT.textContent = lr.ts ? new Date(lr.ts * 1000).toLocaleString() : 'noch keiner';
-  } catch (e) {}
+  } catch (e) {
+    console.error('refreshWorkerUI error:', e);
+    const badge = document.getElementById('wkBadge');
+    if (badge) {
+      badge.textContent = 'fehler';
+      badge.style.background = '#6e2323';
+    }
+  }
 }
 async function triggerLoopCuration() {
   const btn = document.getElementById('btn-curate-loops');
@@ -641,10 +648,15 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
   <script>
     async function api(path, opts = {}) {
       const r = await fetch(path, opts);
-      return await r.json();
+      const txt = await r.text();
+      if (!r.ok) {
+        throw new Error(`HTTP ${r.status} für ${path}: ${txt.slice(0, 120)}`);
+      }
+      return txt ? JSON.parse(txt) : {};
     }
 
     async function refreshAll() {
+      try {
       const [st, cfg, tags, hits] = await Promise.all([
         api('/api/status'),
         api('/api/config'),
@@ -684,6 +696,12 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
         const btn = isQ ? `<button onclick="releaseQuarantine('${m.module_name}')">Lösen</button>` : '-';
         return `<tr><td><strong>${m.module_name}</strong></td><td>${m.runs}</td><td>${m.successes} / ${m.failures}</td><td>${Number(m.avg_reward).toFixed(3)}</td><td>${Number(m.best_reward).toFixed(3)}</td><td>${badge}</td><td>${btn}</td></tr>`;
       }).join('');
+      if (typeof loadCurationStatus === 'function') {
+        await loadCurationStatus();
+      }
+      } catch (err) {
+        console.error('refreshAll error:', err);
+      }
     }
 
     async function saveCfg(ev) {
@@ -700,7 +718,9 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
       };
       await api('/api/config', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
       document.getElementById('cfgMsg').textContent = 'Konfiguration gespeichert.';
-          async function refreshLoops() {
+    }
+
+    async function refreshLoops() {
       const ltype = encodeURIComponent(document.getElementById('loopFilterType')?.value || '');
       const style = encodeURIComponent(document.getElementById('loopFilterStyle')?.value || '');
       const data = await api(`/api/loops?loop_type=${ltype}&style=${style}&limit=40`);
