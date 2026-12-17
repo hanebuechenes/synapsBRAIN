@@ -461,6 +461,12 @@ HTML_PAGE = """<!doctype html>
     label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
     input, select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-family:inherit; }
     .two-col { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:16px; }
+      .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab-btn { background: #181c24; color: #cbd5e1; border: 1px solid #2b3344; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .subview { display: none; }
+    .subview.active { display: block; }
+    .summary-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
   </style>
 </head>
 <body>
@@ -473,8 +479,36 @@ HTML_PAGE = """<!doctype html>
     </div>
   </header>
   <main>
-    <section class="grid4" id="kpis"></section>
+    <nav class="tab-bar" aria-label="Unterseiten">
+      <button type="button" class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">Übersicht</button>
+      <button type="button" class="tab-btn" data-tab="loops" onclick="switchTab('loops')">Loops &amp; Kuration</button>
+      <button type="button" class="tab-btn" data-tab="modules" onclick="switchTab('modules')">WAVs &amp; Module</button>
+      <button type="button" class="tab-btn" data-tab="config" onclick="switchTab('config')">Konfiguration &amp; Logs</button>
+    </nav>
 
+    <div id="view-overview" class="subview active">
+      <section class="grid4" id="kpis"></section>
+      <section class="summary-strip" id="overviewSummary">
+        <div class="card">
+          <h3>Loop- &amp; Beat-Pool</h3>
+          <div id="overviewLoopBox" class="muted">Lade Loop-Statistiken...</div>
+        </div>
+        <div class="card">
+          <h3>Top-WAV-Treffer (Auszug)</h3>
+          <div id="overviewHitsBox" class="muted">Lade Top-Treffer...</div>
+        </div>
+        <div class="card">
+          <h3>DSP-Module &amp; Health</h3>
+          <div id="overviewModBox" class="muted">Lade Modul-Status...</div>
+        </div>
+      </section>
+    </div>
+
+    <div id="view-loops" class="subview">
+
+    </div>
+
+    <div id="view-config" class="subview">
     <section class="card">
       <h3>Konfiguration</h3>
       <form class="row-form" id="cfgForm" onsubmit="saveCfg(event)">
@@ -495,6 +529,9 @@ HTML_PAGE = """<!doctype html>
       <div class="muted" id="cfgMsg" style="margin-top:8px;"></div>
     </section>
 
+    </div>
+
+    <div id="view-modules" class="subview">
     <section class="two-col">
       <div class="card">
         <h3>Stil-, Feeling- &amp; Charakter-Tags</h3>
@@ -513,6 +550,8 @@ HTML_PAGE = """<!doctype html>
         <tbody id="topHitsBody"></tbody>
       </table>
     </section>
+
+    </div>
 
         <section class="card" id="patternAnalyzerCard">
       <h3>Pattern- &amp; Loop-Analyse (synaps_brain.db)</h3>
@@ -655,6 +694,66 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
       return txt ? JSON.parse(txt) : {};
     }
 
+
+    function switchTab(tabName) {
+      const valid = ['overview', 'loops', 'modules', 'config'];
+      const target = valid.includes(tabName) ? tabName : 'overview';
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === target);
+      });
+      const vOverview = document.getElementById('view-overview');
+      const vLoops = document.getElementById('view-loops');
+      const vModules = document.getElementById('view-modules');
+      const vConfig = document.getElementById('view-config');
+      const secTopHits = document.getElementById('topHitsBody')?.closest('section.card');
+      const secPattern = document.getElementById('patternAnalyzerCard');
+      const secMods = document.getElementById('modulesBody')?.closest('section.card');
+      const secWorker = document.getElementById('workerControl');
+
+      if (vOverview) vOverview.classList.toggle('active', target === 'overview');
+      if (vLoops) vLoops.classList.toggle('active', target === 'loops');
+      if (vModules) vModules.classList.toggle('active', target === 'modules');
+      if (vConfig) vConfig.classList.toggle('active', target === 'config');
+
+      if (secPattern && vLoops) {
+        secPattern.style.display = target === 'loops' ? 'block' : 'none';
+        if (secPattern.parentElement !== vLoops) vLoops.appendChild(secPattern);
+      }
+      if (secTopHits && vModules) {
+        secTopHits.style.display = target === 'modules' ? 'block' : 'none';
+        if (secTopHits.parentElement !== vModules) vModules.appendChild(secTopHits);
+      }
+      if (secMods && vModules) {
+        secMods.style.display = target === 'modules' ? 'block' : 'none';
+        if (secMods.parentElement !== vModules) vModules.appendChild(secMods);
+      }
+      if (secWorker) {
+        secWorker.style.display = (target === 'overview' || target === 'config') ? 'block' : 'none';
+      }
+      try { localStorage.setItem('synapsbrain_active_tab', target); } catch (_) {}
+      if (target === 'loops' && typeof refreshLoops === 'function') refreshLoops();
+      if (target === 'loops' && typeof loadCurationStatus === 'function') loadCurationStatus();
+    }
+
+    function updateOverviewSummaries(st, hits, loopsData) {
+      const loopBox = document.getElementById('overviewLoopBox');
+      if (loopBox && loopsData) {
+        const types = (loopsData.by_type || []).map(x => `<span class="pill q-ok">${x.loop_type}: ${x.count}</span>`).join(' ');
+        loopBox.innerHTML = `<div style="margin-bottom:6px;"><strong>Gesamt: ${loopsData.total_loops ?? 0} Loops</strong></div><div>${types || '-'}</div>`;
+      }
+      const hitsBox = document.getElementById('overviewHitsBox');
+      if (hitsBox) {
+        const top3 = (hits.hits || []).slice(0, 3);
+        hitsBox.innerHTML = top3.length
+          ? top3.map((h, i) => `<div>#${i + 1} <strong>${Number(h.reward_score ?? h.reward ?? 0).toFixed(4)}</strong> · ${h.role || '-'} · <span class="muted">${h.dsp_module || '-'}</span></div>`).join('')
+          : 'Keine Treffer vorhanden.';
+      }
+      const modBox = document.getElementById('overviewModBox');
+      if (modBox && st) {
+        modBox.innerHTML = `<div>Aktiv: <strong>${st.modules_active ?? 0}</strong> / ${st.modules_total ?? 0} · Quarantäne: <strong>${st.modules_quarantined ?? 0}</strong></div><div class="muted" style="margin-top:4px;">DB ${st.db_size_mb} MB (WAL ${st.wal_size_mb} MB)</div>`;
+      }
+    }
+
     async function refreshAll() {
       try {
       const [st, cfg, tags, hits] = await Promise.all([
@@ -671,34 +770,54 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
         <div class="card"><div class="muted">Behaltene Top-WAVs</div><div class="kpi">${st.kept_wav_count}</div><div class="muted">${(st.kept_wav_files || []).join(', ') || 'keine'}</div></div>
       `;
 
-      const form = document.getElementById('cfgForm');
-      for (const [k, v] of Object.entries(cfg)) {
-        if (form.elements[k]) form.elements[k].value = v;
-      }
+        const form = document.getElementById('cfgForm');
+        if (form && cfg && typeof cfg === 'object') {
+          for (const [k, v] of Object.entries(cfg)) {
+            if (form.elements[k]) form.elements[k].value = v;
+          }
+        }
 
-      const kwHtml = (tags.top_keywords || []).map(x => `<span class="pill">${x.tag} (${x.count})</span>`).join('');
-      const taxHtml = (tags.available_taxonomy || []).map(t => `<span class="pill muted">${t}</span>`).join('');
-      document.getElementById('tagsBox').innerHTML = `<div style="margin-bottom:10px;">${kwHtml || '<span class="muted">Noch keine Eval-Tags in DB</span>'}</div><div class="muted">Taxonomie:</div><div>${taxHtml}</div>`;
+        const kwHtml = (tags.top_keywords || []).map(x => `<span class="pill">${x.tag} (${x.count})</span>`).join('');
+        const taxHtml = (tags.available_taxonomy || []).map(t => `<span class="pill muted">${t}</span>`).join('');
+        const tagsEl = document.getElementById('tagsBox');
+        if (tagsEl) {
+          tagsEl.innerHTML = `<div style="margin-bottom:10px;">${kwHtml || '<span class="muted">Noch keine Eval-Tags in DB</span>'}</div><div class="muted">Taxonomie:</div><div>${taxHtml}</div>`;
+        }
 
-      const qMods = st.quarantined_modules || [];
-      document.getElementById('quarantineBox').innerHTML = qMods.length
-        ? qMods.map(m => `<div style="margin-bottom:8px;"><span class="pill q-bad">${m.module_name}</span> <span class="muted">${m.last_error || ''}</span> <button onclick="releaseQuarantine('${m.module_name}')">Freigeben</button></div>`).join('')
-        : '<div class="muted">Aktuell keine Module in Quarantäne.</div>';
+        const qMods = st.quarantined_modules || [];
+        const qEl = document.getElementById('quarantineBox');
+        if (qEl) {
+          qEl.innerHTML = qMods.length
+            ? qMods.map(m => `<div style="margin-bottom:8px;"><span class="pill q-bad">${m.module_name}</span> <span class="muted">${m.last_error || ''}</span> <button onclick="releaseQuarantine('${m.module_name}')">Freigeben</button></div>`).join('')
+            : '<div class="muted">Aktuell keine Module in Quarantäne.</div>';
+        }
 
-      document.getElementById('topHitsBody').innerHTML = (hits.hits || []).map((h, idx) => {
-        const rew = Number(h.reward_score ?? h.reward ?? 0).toFixed(4);
-        return `<tr><td>#${idx + 1}</td><td><strong>${rew}</strong></td><td>${h.role || '-'}</td><td>${h.dsp_module || '-'}</td><td>${h.pattern_sig || '-'}</td><td class="muted">${h.kept_wav_path || '-'}</td></tr>`;
-      }).join('') || '<tr><td colspan="6" class="muted">Noch keine WAV-Evaluations vorhanden.</td></tr>';
+        const topHitsEl = document.getElementById('topHitsBody');
+        if (topHitsEl) {
+          topHitsEl.innerHTML = (hits.hits || []).map((h, idx) => {
+            const rew = Number(h.reward_score ?? h.reward ?? 0).toFixed(4);
+            return `<tr><td>#${idx + 1}</td><td><strong>${rew}</strong></td><td>${h.role || '-'}</td><td>${h.dsp_module || '-'}</td><td>${h.pattern_sig || '-'}</td><td class="muted">${h.kept_wav_path || '-'}</td></tr>`;
+          }).join('') || '<tr><td colspan="6" class="muted">Noch keine WAV-Evaluations vorhanden.</td></tr>';
+        }
 
-      document.getElementById('modulesBody').innerHTML = (st.modules || []).map(m => {
-        const isQ = Number(m.quarantined) === 1;
-        const badge = isQ ? '<span class="pill q-bad">QUARANTÄNE</span>' : '<span class="pill q-ok">AKTIV</span>';
-        const btn = isQ ? `<button onclick="releaseQuarantine('${m.module_name}')">Lösen</button>` : '-';
-        return `<tr><td><strong>${m.module_name}</strong></td><td>${m.runs}</td><td>${m.successes} / ${m.failures}</td><td>${Number(m.avg_reward).toFixed(3)}</td><td>${Number(m.best_reward).toFixed(3)}</td><td>${badge}</td><td>${btn}</td></tr>`;
-      }).join('');
-      if (typeof loadCurationStatus === 'function') {
-        await loadCurationStatus();
-      }
+        const modsEl = document.getElementById('modulesBody');
+        if (modsEl) {
+          modsEl.innerHTML = (st.modules || []).map(m => {
+            const isQ = Number(m.quarantined) === 1;
+            const badge = isQ ? '<span class="pill q-bad">QUARANTÄNE</span>' : '<span class="pill q-ok">AKTIV</span>';
+            const btn = isQ ? `<button onclick="releaseQuarantine('${m.module_name}')">Lösen</button>` : '-';
+            return `<tr><td><strong>${m.module_name}</strong></td><td>${m.runs}</td><td>${m.successes} / ${m.failures}</td><td>${Number(m.avg_reward).toFixed(3)}</td><td>${Number(m.best_reward).toFixed(3)}</td><td>${badge}</td><td>${btn}</td></tr>`;
+          }).join('');
+        }
+
+        const loopsData = await api('/api/loops?limit=10').catch(() => null);
+        if (typeof updateOverviewSummaries === 'function') {
+          updateOverviewSummaries(st, hits, loopsData);
+        }
+
+        if (typeof loadCurationStatus === 'function') {
+          await loadCurationStatus();
+        }
       } catch (err) {
         console.error('refreshAll error:', err);
       }
@@ -780,6 +899,8 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
       refreshAll();
     }
 
+    const savedTab = (() => { try { return localStorage.getItem('synapsbrain_active_tab') || 'overview'; } catch (_) { return 'overview'; } })();
+    switchTab(savedTab);
     refreshAll();
     setInterval(refreshAll, 5000);
   </script>

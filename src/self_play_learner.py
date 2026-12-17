@@ -10,6 +10,7 @@ import random
 import shlex
 import subprocess
 import tempfile
+import threading
 import time
 import wave
 from pathlib import Path
@@ -925,6 +926,47 @@ def _sleep_interruptible(seconds: float, stop_flag: list[bool]) -> None:
         time.sleep(chunk)
         remaining -= chunk
 
+
+_CURATOR_LOCK = threading.Lock()
+
+
+def _write_curation_snapshot(db_path: str | Path, result: dict[str, Any]) -> None:
+    snap_path = Path(db_path).resolve().parent / "last_loop_curation.json"
+    payload = {"ts": time.time(), "last_run": result}
+    tmp_path = snap_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    tmp_path.replace(snap_path)
+
+
+def _start_background_loop_curator(
+    db_path: str,
+    stop_flag: list[bool],
+    interval_sec: float = 120.0,
+) -> threading.Thread | None:
+    if interval_sec <= 0:
+        return None
+
+    def _curator_worker() -> None:
+        while not stop_flag[0]:
+            _sleep_interruptible(interval_sec, stop_flag)
+            if stop_flag[0]:
+                break
+            if not _CURATOR_LOCK.acquire(blocking=False):
+                continue
+            try:
+                res = curate_loops_cycle(db_path)
+                _write_curation_snapshot(db_path, res)
+                print(f"[loop-curator] autonomer Lauf abgeschlossen: {json.dumps(res, default=str)}", flush=True)
+            except Exception as exc:
+                print(f"[loop-curator] Fehler im Hintergrundlauf: {exc}", flush=True)
+            finally:
+                _CURATOR_LOCK.release()
+
+    t = threading.Thread(target=_curator_worker, name="synaps-loop-curator", daemon=True)
+    t.start()
+    return t
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Autonomer Self-Play-WAV-Evaluator für synapsBrain")
     parser.add_argument("--db", default=str(DEFAULT_DB_PATH), help="Pfad zur SQLite-Datenbank")
@@ -941,6 +983,9 @@ def main() -> None:
         _stop[0] = True
     signal.signal(signal.SIGTERM, _handle_sig)
     signal.signal(signal.SIGINT, _handle_sig)
+    _curator_interval = float(os.environ.get("SYNAPSBRAIN_CURATE_INTERVAL_SEC", "120.0"))
+    if getattr(args, "loop", False) and getattr(args, "db", None):
+        _start_background_loop_curator(args.db, _stop, interval_sec=_curator_interval)
     while True:
         if _stop[0]:
             break
