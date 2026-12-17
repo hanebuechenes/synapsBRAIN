@@ -23,15 +23,34 @@ from loop_analyzer import ALL_STYLES, analyze_symbolic_loop, save_loop
 
 DEFAULT_DB_PATH = Path("/opt/synapsBrain/data/synaps_brain.db")
 DEFAULT_CONFIG_PATH = Path("/opt/synapsBrain/data/admin_config.json")
+
+def _normalize_style_name(raw: Any) -> str:
+    s = re.sub(r"[^a-z0-9_]+", "_", str(raw or "").strip().lower()).strip("_")
+    return s[:48]
+
+
+def _get_active_styles(cfg: dict[str, Any] | None = None) -> list[str]:
+    base = list(ALL_STYLES)
+    if isinstance(cfg, dict) and isinstance(cfg.get("active_styles"), list):
+        custom = [_normalize_style_name(x) for x in cfg["active_styles"]]
+        custom = [x for x in custom if x]
+        if custom:
+            return list(dict.fromkeys(custom))
+    return base
+
 DEFAULT_KEEP_DIR = Path("/opt/synapsBrain/data/top_wavs")
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "keep_top": 3,
+    "min_keep_reward": 0.0,
+    "keep_per_role": 0,
     "quarantine_threshold": 3,
     "quarantine_cooldown_sec": 900.0,
     "exploration_weight": 1.35,
     "new_module_bonus": 2.5,
     "batch_iterations": 8,
+    "loop_sleep_sec": 2.0,
+    "keep_decisions": 2500,
     "default_profile": "hypnotic",
 }
 
@@ -81,6 +100,8 @@ class BrainAdminBackend:
         merged["new_module_bonus"] = max(0.0, float(merged["new_module_bonus"]))
         merged["batch_iterations"] = max(1, int(merged["batch_iterations"]))
         merged["default_profile"] = str(merged["default_profile"] or "hypnotic").strip()
+        if "active_styles" in updates and isinstance(updates["active_styles"], list):
+            merged["active_styles"] = [s for s in (_normalize_style_name(x) for x in updates["active_styles"]) if s]
 
         self.config = merged
         self.config_path.write_text(json.dumps(merged, indent=2), encoding="utf-8")
@@ -108,7 +129,18 @@ class BrainAdminBackend:
         db_bytes = self.db_path.stat().st_size if self.db_path.exists() else 0
         wal_path = Path(str(self.db_path) + "-wal")
         wal_bytes = wal_path.stat().st_size if wal_path.exists() else 0
-        kept_wavs = sorted(self.keep_dir.glob("*.wav")) if self.keep_dir.exists() else []
+        eval_wavs_dir = self.db_path.parent / "eval_wavs"
+        _kept_map: dict[Path, Path] = {}
+        for _d in (self.keep_dir, eval_wavs_dir):
+            if _d.exists():
+                for _w in _d.glob("*.wav"):
+                    try:
+                        _rp = _w.resolve()
+                        if _rp.is_file():
+                            _kept_map[_rp] = _w
+                    except Exception:
+                        continue
+        kept_wavs = sorted(_kept_map.values(), key=lambda x: x.stat().st_mtime) if _kept_map else []
 
         wav_eval_count = 0
         pat_eval_count = 0
@@ -165,6 +197,117 @@ class BrainAdminBackend:
         )
         self.registry._conn.commit()
         return {"released": "all"}
+
+    def list_playable_wavs(self, limit: int = 30) -> list[dict[str, Any]]:
+        allowed_roots = [
+            self.keep_dir.resolve(),
+            (self.db_path.parent / "eval_wavs").resolve(),
+            self.db_path.parent.resolve(),
+        ]
+        found: list[Path] = []
+        seen: set[Path] = set()
+        for root in allowed_roots:
+            if not root.exists():
+                continue
+            try:
+                for p in sorted(root.rglob("*.wav"), key=lambda x: x.stat().st_mtime, reverse=True):
+                    rp = p.resolve()
+                    if rp not in seen and rp.is_file():
+                        seen.add(rp)
+                        found.append(rp)
+                        if len(found) >= limit:
+                            break
+            except Exception:
+                continue
+            if len(found) >= limit:
+                break
+
+        items: list[dict[str, Any]] = []
+        for p in found[:limit]:
+            try:
+                st = p.stat()
+                items.append({
+                    "name": p.name,
+                    "path": str(p),
+                    "size_kb": round(st.st_size / 1024.0, 1),
+                    "mtime": st.st_mtime,
+                })
+            except Exception:
+                continue
+        return items
+
+    def resolve_wav_file(self, raw_path: str) -> Path | None:
+        if not raw_path or not raw_path.strip():
+            return None
+        cand = Path(raw_path.strip())
+        if not cand.is_absolute():
+            cand = (self.db_path.parent / "eval_wavs" / cand.name)
+        try:
+            resolved = cand.resolve()
+        except Exception:
+            return None
+        if not resolved.exists() or not resolved.is_file() or resolved.suffix.lower() != ".wav":
+            return None
+        allowed_roots = [
+            self.keep_dir.resolve(),
+            (self.db_path.parent / "eval_wavs").resolve(),
+            self.db_path.parent.resolve(),
+        ]
+        for root in allowed_roots:
+            try:
+                resolved.relative_to(root)
+                return resolved
+            except ValueError:
+                continue
+        return None
+
+    def get_loop_generators(self) -> dict[str, Any]:
+        default_roles = [
+            {"role": "kick", "loop_type": "rhythm", "label": "Kick / Groove"},
+            {"role": "bass", "loop_type": "bassline", "label": "Bassline"},
+            {"role": "dub_chord", "loop_type": "chord_stab", "label": "Dub Chord / Stab"},
+            {"role": "melody", "loop_type": "melody", "label": "Melody / Arp"},
+            {"role": "perc", "loop_type": "rhythm", "label": "Percussion"},
+            {"role": "hat", "loop_type": "rhythm", "label": "Hi-Hat"},
+        ]
+        enabled_list = self.config.get("enabled_loop_roles")
+        if not isinstance(enabled_list, list):
+            enabled_set = {r["role"] for r in default_roles}
+        else:
+            enabled_set = {str(x) for x in enabled_list}
+
+        counts_by_role: dict[str, int] = {}
+        if self.db_path.exists():
+            with self._connect_ro() as conn:
+                tables = self._table_names(conn)
+                if "loops" in tables:
+                    cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(loops)").fetchall()}
+                    if "loop_type" in cols:
+                        for row in conn.execute("SELECT loop_type, COUNT(*) AS c FROM loops GROUP BY loop_type"):
+                            counts_by_role[str(row["loop_type"] or "")] = int(row["c"] or 0)
+
+        modules = []
+        for item in default_roles:
+            role = item["role"]
+            ltype = item["loop_type"]
+            modules.append({
+                "role": role,
+                "loop_type": ltype,
+                "label": item["label"],
+                "enabled": role in enabled_set,
+                "loop_type_count": counts_by_role.get(ltype, 0),
+            })
+        return {"modules": modules, "enabled_roles": sorted(enabled_set)}
+
+    def set_loop_generators_config(self, body: dict[str, Any]) -> dict[str, Any]:
+        roles = body.get("enabled_roles")
+        if not isinstance(roles, list):
+            roles = []
+        allowed = {"kick", "bass", "dub_chord", "melody", "perc", "hat"}
+        cleaned = [str(r) for r in roles if str(r) in allowed]
+        self.config["enabled_loop_roles"] = cleaned
+        self.save_config(self.config)
+        return self.get_loop_generators()
 
     def get_top_hits(self, limit: int = 25, role: str = "", min_reward: float = -1e9) -> list[dict[str, Any]]:
         if not self.db_path.exists():
@@ -283,6 +426,31 @@ class BrainAdminBackend:
             },
         }
 
+
+    def get_styles_state(self) -> dict[str, Any]:
+        active = _get_active_styles(self.config)
+        known = list(dict.fromkeys(list(ALL_STYLES) + active))
+        return {"ok": True, "active_styles": active, "known_styles": known}
+
+    def update_styles_state(self, body: dict[str, Any]) -> dict[str, Any]:
+        active = _get_active_styles(self.config)
+        action = str(body.get("action") or "set").strip().lower()
+        if action == "add":
+            st = _normalize_style_name(body.get("style"))
+            if not st:
+                raise ValueError("Kein gültiger Stilname angegeben.")
+            if st not in active:
+                active.append(st)
+        elif action == "remove":
+            st = _normalize_style_name(body.get("style"))
+            active = [x for x in active if x != st]
+        elif action == "reset":
+            active = list(ALL_STYLES)
+        elif isinstance(body.get("active_styles"), list):
+            active = [s for s in (_normalize_style_name(x) for x in body["active_styles"]) if s]
+        self.save_config({"active_styles": active})
+        return self.get_styles_state()
+
     def run_manual_curation(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         body = payload or {}
         min_per_bucket = max(1, min(20, int(body.get("min_per_bucket", 3) or 3)))
@@ -310,6 +478,30 @@ class BrainAdminBackend:
         sp.parent.mkdir(parents=True, exist_ok=True)
         sp.write_text(json.dumps(record, indent=2), encoding="utf-8")
         return {"ok": True, "curation": record, "loops_overview": self.get_loops_overview(limit=40)}
+
+    def get_styles_state(self) -> dict[str, Any]:
+        active = _get_active_styles(self.config)
+        known = list(dict.fromkeys(list(ALL_STYLES) + active))
+        return {"ok": True, "active_styles": active, "known_styles": known}
+
+    def update_styles_state(self, body: dict[str, Any]) -> dict[str, Any]:
+        active = _get_active_styles(self.config)
+        action = str(body.get("action") or "set").strip().lower()
+        if action == "add":
+            st = _normalize_style_name(body.get("style"))
+            if not st:
+                raise ValueError("Kein gültiger Stilname angegeben.")
+            if st not in active:
+                active.append(st)
+        elif action == "remove":
+            st = _normalize_style_name(body.get("style"))
+            active = [x for x in active if x != st]
+        elif action == "reset":
+            active = list(ALL_STYLES)
+        elif isinstance(body.get("active_styles"), list):
+            active = [s for s in (_normalize_style_name(x) for x in body["active_styles"]) if s]
+        self.save_config({"active_styles": active})
+        return self.get_styles_state()
 
     def get_loops_overview(self, style: str = "", loop_type: str = "", limit: int = 50) -> dict[str, Any]:
         type_counts: Counter[str] = Counter()
@@ -467,7 +659,46 @@ HTML_PAGE = """<!doctype html>
     .subview { display: none; }
     .subview.active { display: block; }
     .summary-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
-  </style>
+  
+      /* cfg-tooltip-styles */
+      .cfg-stack { display: flex; flex-direction: column; gap: 14px; }
+      .cfg-group { border: 1px solid rgba(148,163,184,.24); border-radius: 10px; padding: 12px 14px; background: rgba(15,23,42,.38); }
+      .cfg-group-title { font-size: 0.85rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #93c5fd; margin-bottom: 10px; }
+      .cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 14px; align-items: start; }
+      .cfg-field { display: flex; flex-direction: column; gap: 5px; }
+      .cfg-label-row { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #cbd5e1; }
+      .cfg-hint-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 17px; height: 17px; border-radius: 999px; border: 1px solid rgba(56,189,248,.55);
+        background: rgba(2,132,199,.22); color: #7dd3fc; font-size: 0.72rem; font-weight: 700;
+        cursor: pointer; padding: 0; line-height: 1;
+      }
+      .cfg-hint-btn:hover { background: rgba(2,132,199,.45); color: #fff; }
+      .cfg-help {
+        display: none;
+        margin-top: 2px;
+        padding: 7px 9px;
+        border-radius: 7px;
+        background: rgba(9,14,26,.92);
+        border-left: 3px solid #38bdf8;
+        color: #e2e8f0;
+        font-size: 0.76rem;
+        line-height: 1.35;
+      }
+      #view-config .cfg-field.is-open .cfg-help,
+      #view-config.show-all-help .cfg-help {
+        display: block;
+      }
+      .cfg-range {
+        display: block;
+        margin-top: 3px;
+        color: #7dd3fc;
+        font-family: monospace;
+        font-size: 0.72rem;
+      }
+      .cfg-actions { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+</style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230f172a%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%274%27 fill=%27%2338bdf8%27/%3E%3C/svg%3E" />
 </head>
 <body>
   <header>
@@ -487,10 +718,34 @@ HTML_PAGE = """<!doctype html>
     </nav>
 
     <div id="view-overview" class="subview active">
+<div id="workerControl" style="box-sizing:border-box;width:100%;max-width:100%;border:1px solid #444;border-radius:8px;padding:12px;margin:12px 0;background:#181a1f;color:#eee;font-family:sans-serif;overflow:hidden;">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;">
+    <div>
+      <strong>24/7 Worker (synapsbrain-worker.service):</strong>
+      <span id="wkBadge" style="padding:2px 8px;border-radius:4px;background:#333;margin-left:6px;">lade...</span>
+      <span id="wkMeta" style="opacity:0.75;font-size:0.9em;margin-left:8px;"></span>
+      <div id="pwMeta" style="opacity:0.85;font-size:0.88em;margin-top:6px;">Stufe 1 Pattern-Worker (synapsbrain-pattern-worker.service): <span id="pwStats">lade Pool...</span></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+      <button type="button" onclick="wkControl('stop')">Pause (Stop)</button>
+      <button type="button" onclick="wkControl('start')">Start</button>
+      <button type="button" onclick="wkControl('restart')">Restart</button>
+      <label style="margin-left:8px;font-size:0.9em;">Batch Iters:
+        <input id="wkBatchIters" type="number" min="1" max="200" value="10" style="width:64px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
+      </label>
+      <button type="button" onclick="wkRunBatch()">Run Batch</button>
+    </div>
+  </div>
+  <div id="wkBatchState" style="margin-top:8px;font-size:0.9em;opacity:0.9;"></div>
+  <pre id="wkLogs" style="box-sizing:border-box;width:100%;max-width:100%;margin-top:8px;max-height:170px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101216;padding:8px;border-radius:6px;font-size:12px;line-height:1.35;"></pre>
+</div>
+
+    
+
       <section class="grid4" id="kpis"></section>
       <section class="summary-strip" id="overviewSummary">
         <div class="card">
-          <h3>Loop- &amp; Beat-Pool</h3>
+          <h3 onclick="toggleSoModules()" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span>Loop- &amp; Beat-Pool </h3>
           <div id="overviewLoopBox" class="muted">Lade Loop-Statistiken...</div>
         </div>
         <div class="card">
@@ -505,55 +760,7 @@ HTML_PAGE = """<!doctype html>
     </div>
 
     <div id="view-loops" class="subview">
-
-    </div>
-
-    <div id="view-config" class="subview">
-    <section class="card">
-      <h3>Konfiguration</h3>
-      <form class="row-form" id="cfgForm" onsubmit="saveCfg(event)">
-        <label>keep_top <input type="number" name="keep_top" min="0" max="100" /></label>
-        <label>quarantine_threshold <input type="number" name="quarantine_threshold" min="1" max="50" /></label>
-        <label>cooldown_sec <input type="number" name="quarantine_cooldown_sec" min="10" step="10" /></label>
-        <label>exploration_weight <input type="number" name="exploration_weight" min="0" step="0.05" /></label>
-        <label>new_module_bonus <input type="number" name="new_module_bonus" min="0" step="0.1" /></label>
-        <label>batch_iterations <input type="number" name="batch_iterations" min="1" max="500" /></label>
-        <label>default_profile
-          <select name="default_profile">
-            <option value="hypnotic">hypnotic</option>
-            <option value="kinetic">kinetic</option>
-          </select>
-        </label>
-        <button class="primary" type="submit">Speichern</button>
-      </form>
-      <div class="muted" id="cfgMsg" style="margin-top:8px;"></div>
-    </section>
-
-    </div>
-
-    <div id="view-modules" class="subview">
-    <section class="two-col">
-      <div class="card">
-        <h3>Stil-, Feeling- &amp; Charakter-Tags</h3>
-        <div id="tagsBox"></div>
-      </div>
-      <div class="card">
-        <h3>Quarantäne &amp; Modul-Health</h3>
-        <div id="quarantineBox"></div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h3>Top-Treffer (wav_evaluations)</h3>
-      <table>
-        <thead><tr><th>Rank</th><th>Reward</th><th>Rolle</th><th>Modul</th><th>Pattern</th><th>Kept WAV</th></tr></thead>
-        <tbody id="topHitsBody"></tbody>
-      </table>
-    </section>
-
-    </div>
-
-        <section class="card" id="patternAnalyzerCard">
+      <section class="card" id="patternAnalyzerCard" style="display:none;">
       <h3>Pattern- &amp; Loop-Analyse (synaps_brain.db)</h3>
       <div id="loopStatsBox" style="margin-bottom:12px;"></div>
       <div class="two-col" style="margin-bottom:14px;">
@@ -601,24 +808,267 @@ HTML_PAGE = """<!doctype html>
         <label>Filter Stil <input id="loopFilterStyle" type="text" placeholder="z.B. dub_techno" onkeydown="if(event.key==='Enter')refreshLoops()" style="width:150px;" /></label>
         <button type="button" onclick="refreshLoops()">Loops filtern</button>
       </div>
+      <div id="style-manager-panel" style="margin:10px 0;padding:12px;border:1px solid #334155;border-radius:6px;background:#0f172a;">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+    <div>
+      <strong style="font-size:13px;">Aktive Stil-Liste (Techno / EDM — Ansehen, Hinzufügen, Löschen)</strong>
+      <span id="style-count-badge" class="muted" style="margin-left:8px;font-size:12px;"></span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+      <input id="newStyleInput" type="text" placeholder="neuer_stil (z.B. hardgroove_techno)" onkeydown="if(event.key==='Enter'){event.preventDefault();addStyleItem();}" style="padding:5px 8px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;width:230px;" />
+      <button type="button" onclick="addStyleItem()" style="padding:5px 10px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;">+ Hinzufügen</button>
+      <button type="button" onclick="resetDefaultStyles()" style="padding:5px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;">Standard-Stile</button>
+      <span id="styleManagerMsg" style="font-size:12px;color:#94a3b8;"></span>
+    </div>
+  </div>
+  <div id="active-styles-list" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+</div>
       <div style="overflow:auto;max-height:280px;">
-        <table>
+<div style="max-height:220px;overflow-y:auto;margin-top:6px;font-size:11px;line-height:1.25;"><table>
           <thead><tr><th>ID</th><th>Name</th><th>Typ</th><th>Stil</th><th>BPM</th><th>Energy</th><th>Density</th><th>Offbeat</th><th>Span</th><th>Signatur</th></tr></thead>
           <tbody id="loopsBody"></tbody>
 </table>
-<div id="loop-curation-panel" style="margin:10px 0;padding:10px;border:1px solid #334155;border-radius:6px;background:#0f172a;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
-  <div id="loop-curation-stats" style="font-size:13px;color:#cbd5e1;">
-    Kuration: <b>reanalyzed:</b> <span id="cur-reanalyzed">-</span> ·
-    <b>deduped:</b> <span id="cur-deduped">-</span> ·
-    <b>pruned:</b> <span id="cur-pruned">-</span> ·
-    <b>generated:</b> <span id="cur-generated">-</span> ·
-    <b>letzter Lauf:</b> <span id="cur-ts">noch keiner</span>
-  </div>
-  <div style="display:flex;gap:8px;align-items:center;">
-    <button id="btn-curate-loops" type="button" onclick="triggerLoopCuration()" style="padding:6px 12px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;">Jetzt kuratieren</button>
-    <span id="curate-feedback" style="font-size:12px;color:#94a3b8;"></span>
-  </div>
+
 </div>
+
+          <div class="cfg-group">
+            <div class="cfg-group-title">Worker &amp; Loop-Steuerung</div>
+            <div class="cfg-grid">
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_batch_iterations" title="Anzahl Self-Play-Iterationen pro Batch. Sinnvoll: 6–30">batch_iterations</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu batch_iterations ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_batch_iterations" type="number" name="batch_iterations" min="1" max="500" />
+                <div class="cfg-help">Anzahl der Evaluationsschritte pro Worker-Batch vor dem nächsten Loop-Intervall.<span class="cfg-range">Bereich: 1–500 · Sinnvoll: 6–30</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_loop_sleep_sec" title="Pause in Sekunden zwischen Loop-Durchläufen. Sinnvoll: 2–15">loop_sleep_sec</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu loop_sleep_sec ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_loop_sleep_sec" type="number" name="loop_sleep_sec" min="0.5" max="300" step="0.5" />
+                <div class="cfg-help">Wartezeit in Sekunden zwischen zwei automatischen Worker-Durchläufen, um CPU/I/O zu schonen.<span class="cfg-range">Bereich: 0.5–300 · Sinnvoll: 2–15</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_keep_decisions" title="Maximal behaltene Zeilen in brain_decisions. Sinnvoll: 1000–5000">keep_decisions</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu keep_decisions ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_keep_decisions" type="number" name="keep_decisions" min="100" max="50000" step="100" />
+                <div class="cfg-help">Begrenzt die Tabelle brain_decisions in SQLite auf die neuesten N Einträge und bereinigt ältere.<span class="cfg-range">Bereich: 100–50000 · Sinnvoll: 1000–5000</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_default_profile" title="Standard-Zielprofil für Evaluation &amp; Patterns. Sinnvoll: hypnotic oder kinetic">default_profile</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu default_profile ein/ausblenden">?</button>
+                </div>
+                <select id="cfg_default_profile" name="default_profile">
+                  <option value="hypnotic">hypnotic</option>
+                  <option value="kinetic">kinetic</option>
+                </select>
+                <div class="cfg-help">Gibt das Standard-Klang-/Scoring-Profil für Durchläufe vor (hypnotic für tiefe/flächige Patterns, kinetic für treibende).<span class="cfg-range">Werte: hypnotic | kinetic</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cfg-group">
+            <div class="cfg-group-title">Modul-Quarantäne &amp; Exploration</div>
+            <div class="cfg-grid">
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_quarantine_threshold" title="Fehleranzahl bis zur Quarantäne eines Moduls. Sinnvoll: 2–5">quarantine_threshold</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu quarantine_threshold ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_quarantine_threshold" type="number" name="quarantine_threshold" min="1" max="50" />
+                <div class="cfg-help">Nach wie vielen fehlgeschlagenen oder fehlerhaften Runs ein DSP-Modul vorübergehend in Quarantäne geht.<span class="cfg-range">Bereich: 1–50 · Sinnvoll: 2–5</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_quarantine_cooldown_sec" title="Quarantäne-Sperrdauer in Sekunden. Sinnvoll: 300–1800">quarantine_cooldown_sec</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu quarantine_cooldown_sec ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_quarantine_cooldown_sec" type="number" name="quarantine_cooldown_sec" min="10" max="7200" step="10" />
+                <div class="cfg-help">Zeit in Sekunden, bevor ein in Quarantäne geschicktes Modul erneut für Tests freigegeben wird.<span class="cfg-range">Bereich: 10–7200 · Sinnvoll: 300–1800</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_exploration_weight" title="Explorationsgewicht für neue/seltenere Varianten. Sinnvoll: 0.80–2.00">exploration_weight</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu exploration_weight ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_exploration_weight" type="number" name="exploration_weight" min="0" max="5" step="0.05" />
+                <div class="cfg-help">Höhere Werte fördern das Ausprobieren neuer Kombinationen; niedrigere Werte setzen stärker auf bekannte Top-Treffer.<span class="cfg-range">Bereich: 0.00–5.00 · Sinnvoll: 0.80–2.00</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_new_module_bonus" title="Bonus für noch wenig getestete DSP-Module. Sinnvoll: 1.0–4.0">new_module_bonus</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu new_module_bonus ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_new_module_bonus" type="number" name="new_module_bonus" min="0" max="10" step="0.1" />
+                <div class="cfg-help">Zusätzlicher Auswahl-Bonus für neue oder selten genutzte Module, damit sie fair evaluiert werden.<span class="cfg-range">Bereich: 0.0–10.0 · Sinnvoll: 1.0–4.0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cfg-actions">
+          <button class="primary" type="submit">Speichern</button>
+          <button type="button" onclick="toggleAllCfgHelp()">Alle Hilfen ein/aus</button>
+        </div>
+      
+      <div class="muted" id="cfgMsg" style="margin-top:8px;"></div>
+    </section>
+    </div>
+
+        <div id="view-config" class="subview">
+    <section class="card">
+      <h3>Konfiguration</h3>
+      <form id="cfgForm" onsubmit="saveCfg(event)">
+        <div class="cfg-stack">
+          <div class="cfg-group">
+            <div class="cfg-group-title">WAV-Kuration</div>
+            <div class="cfg-grid">
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_keep_top" title="Maximale Anzahl behaltener Top-WAVs (0 = keine behalten). Sinnvoll: 3–30">keep_top</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu keep_top ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_keep_top" type="number" name="keep_top" min="0" max="100" />
+                <div class="cfg-help">Legt fest, wie viele beste WAV-Dateien behalten werden. Bei 0 werden keine WAVs gesichert.<span class="cfg-range">Bereich: 0–100 · Sinnvoll: 3–30</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_min_keep_reward" title="Mindest-Reward, ab dem WAVs behalten werden. Sinnvoll: 0.35–0.75">min_keep_reward</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu min_keep_reward ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_min_keep_reward" type="number" name="min_keep_reward" min="0" max="1" step="0.01" />
+                <div class="cfg-help">Filtert schwache WAV-Kandidaten heraus. Nur Ergebnisse mit Reward &ge; diesem Wert werden behalten.<span class="cfg-range">Bereich: 0.00–1.00 · Sinnvoll: 0.35–0.75</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_keep_per_role" title="0 = Top-N gesamt über alle Rollen, 1 = Top-N je Rolle. Sinnvoll: 0 oder 1">keep_per_role</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu keep_per_role ein/ausblenden">?</button>
+                </div>
+                <select id="cfg_keep_per_role" name="keep_per_role">
+                  <option value="0">0 (gesamt)</option>
+                  <option value="1">1 (pro Rolle)</option>
+                </select>
+                <div class="cfg-help">Steuert, ob keep_top insgesamt über alle Rollen gilt oder getrennt pro Rolle (bass, dub_chord, melody, perc).<span class="cfg-range">Werte: 0 (gesamt) oder 1 (pro Rolle)</span></div>
+              </div>
+            </div>
+          </div>
+
+          
+
+          <div class="cfg-group">
+            <div class="cfg-group-title">Modul-Quarantäne &amp; Exploration</div>
+            <div class="cfg-grid">
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_quarantine_threshold" title="Fehleranzahl bis zur Quarantäne eines Moduls. Sinnvoll: 2–5">quarantine_threshold</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu quarantine_threshold ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_quarantine_threshold" type="number" name="quarantine_threshold" min="1" max="50" />
+                <div class="cfg-help">Nach wie vielen fehlgeschlagenen oder fehlerhaften Runs ein DSP-Modul vorübergehend in Quarantäne geht.<span class="cfg-range">Bereich: 1–50 · Sinnvoll: 2–5</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_quarantine_cooldown_sec" title="Quarantäne-Sperrdauer in Sekunden. Sinnvoll: 300–1800">quarantine_cooldown_sec</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu quarantine_cooldown_sec ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_quarantine_cooldown_sec" type="number" name="quarantine_cooldown_sec" min="10" max="7200" step="10" />
+                <div class="cfg-help">Zeit in Sekunden, bevor ein in Quarantäne geschicktes Modul erneut für Tests freigegeben wird.<span class="cfg-range">Bereich: 10–7200 · Sinnvoll: 300–1800</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_exploration_weight" title="Explorationsgewicht für neue/seltenere Varianten. Sinnvoll: 0.80–2.00">exploration_weight</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu exploration_weight ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_exploration_weight" type="number" name="exploration_weight" min="0" max="5" step="0.05" />
+                <div class="cfg-help">Höhere Werte fördern das Ausprobieren neuer Kombinationen; niedrigere Werte setzen stärker auf bekannte Top-Treffer.<span class="cfg-range">Bereich: 0.00–5.00 · Sinnvoll: 0.80–2.00</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_new_module_bonus" title="Bonus für noch wenig getestete DSP-Module. Sinnvoll: 1.0–4.0">new_module_bonus</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu new_module_bonus ein/ausblenden">?</button>
+                </div>
+                <input id="cfg_new_module_bonus" type="number" name="new_module_bonus" min="0" max="10" step="0.1" />
+                <div class="cfg-help">Zusätzlicher Auswahl-Bonus für neue oder selten genutzte Module, damit sie fair evaluiert werden.<span class="cfg-range">Bereich: 0.0–10.0 · Sinnvoll: 1.0–4.0</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cfg-actions">
+          <button class="primary" type="submit">Speichern</button>
+          <button type="button" onclick="toggleAllCfgHelp()">Alle Hilfen ein/aus</button>
+        </div>
+      </form>
+      
+    </section>
+
+    
+
+    
+    </div>
+<div id="view-modules" class="subview">
+<section class="card" id="wavBrowserCard" style="margin-bottom:10px;padding:8px 10px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;min-width:260px;">
+          <h3 style="margin:0;font-size:14px;white-space:nowrap;">WAV-Player &amp; Browser</h3>
+          <span id="nowPlayingLabel" style="font-size:12px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">Keine WAV ausgewählt</span>
+          <audio id="adminAudioPlayer" controls preload="none" style="height:30px;flex:1;min-width:180px;max-width:320px;"></audio>
+          <button id="wavStopBtn" type="button" onclick="stopWavPlayback()" style="padding:4px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;">Stop</button>
+          
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <input id="wavFilterInput" type="text" placeholder="Filter (kick, bass, top_)" oninput="renderWavBrowser()" style="padding:4px 7px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#f8fafc;width:155px;font-size:12px;" />
+          <select id="wavSortSelect" onchange="renderWavBrowser()" style="padding:4px 7px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12px;">
+            <option value="newest">Neueste</option>
+            <option value="name_asc">Name A-Z</option>
+            <option value="name_desc">Name Z-A</option>
+            <option value="size_desc">Größe ↓</option>
+            <option value="reward_desc">Reward ↓</option>
+          </select>
+          <button type="button" onclick="refreshPlayableWavs(true)" style="padding:4px 8px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;font-size:12px;">Neu</button>
+        </div>
+      </div>
+      <div style="max-height:165px;overflow:auto;border:1px solid #1e293b;border-radius:6px;font-size:12px;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;">Play</th>
+              <th style="text-align:left;padding:4px 8px;">Datei</th>
+              <th style="text-align:left;padding:4px 8px;">Rolle</th>
+              <th style="text-align:right;padding:4px 8px;">Größe</th>
+              <th style="text-align:left;padding:4px 8px;">Pfad</th>
+            </tr>
+          </thead>
+          <tbody id="wavBrowserBody"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <h3>Stil-, Feeling- &amp; Charakter-Tags</h3>
+        <div id="tagsBox"></div>
+      </div>
+      <div class="card">
+        <h3>Quarantäne &amp; Modul-Health</h3>
+        <div id="quarantineBox"></div>
+      </div>
+    </section>
+
+    
+
+    </div>
+
+    
+
+    
+
+    
+
+        
 <script>
 async function loadCurationStatus() {
   try {
@@ -637,12 +1087,7 @@ async function loadCurationStatus() {
     if (elG) elG.textContent = lr.generated ?? 0;
     if (elT) elT.textContent = lr.ts ? new Date(lr.ts * 1000).toLocaleString() : 'noch keiner';
   } catch (e) {
-    console.error('refreshWorkerUI error:', e);
-    const badge = document.getElementById('wkBadge');
-    if (badge) {
-      badge.textContent = 'fehler';
-      badge.style.background = '#6e2323';
-    }
+    console.error('loadCurationStatus error:', e);
   }
 }
 async function triggerLoopCuration() {
@@ -668,20 +1113,89 @@ async function triggerLoopCuration() {
     if (btn) btn.disabled = false;
   }
 }
+
+async function refreshStylesList() {
+  try {
+    const res = await fetch('/api/styles', { cache: 'no-store' });
+    if (!res.ok) return;
+    const d = await res.json();
+    const list = Array.isArray(d.active_styles) ? d.active_styles : [];
+    const badge = document.getElementById('style-count-badge');
+    if (badge) badge.textContent = `(${list.length} aktiv)`;
+    const box = document.getElementById('active-styles-list');
+    if (!box) return;
+    box.innerHTML = list.map(st => {
+      const safe = String(st).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid #334155;background:#1e293b;font-size:12px;">
+        <a href="javascript:void(0)" class="style-filter-chip" data-style="${safe}" style="color:#e2e8f0;text-decoration:none;">${safe}</a>
+        <button type="button" title="Stil löschen" class="style-del-btn" data-style="${safe}" style="border:none;background:transparent;color:#f87171;cursor:pointer;font-weight:bold;padding:0 2px;line-height:1;">×</button>
+      </span>`;
+    }).join('');
+  } catch (_) {}
+}
+function filterByStyleChip(st) {
+  const inp = document.getElementById('loopFilterStyle');
+  if (inp) inp.value = st;
+  if (typeof refreshLoops === 'function') refreshLoops();
+}
+async function addStyleItem() {
+  const inp = document.getElementById('newStyleInput');
+  const msg = document.getElementById('styleManagerMsg');
+  const raw = (inp?.value || '').trim();
+  if (!raw) return;
+  const r = await fetch('/api/styles', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'add', style: raw }),
+  });
+  const d = await r.json();
+  if (r.ok) {
+    if (inp) inp.value = '';
+    if (msg) msg.textContent = `Stil gespeichert (${(d.active_styles || []).length} aktiv).`;
+    await refreshStylesList();
+  } else if (msg) {
+    msg.textContent = d.error || 'Fehler beim Hinzufügen.';
+  }
+}
+async function removeStyleItem(st) {
+  const msg = document.getElementById('styleManagerMsg');
+  const r = await fetch('/api/styles', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'remove', style: st }),
+  });
+  const d = await r.json();
+  if (r.ok) {
+    if (msg) msg.textContent = `"${st}" entfernt (${(d.active_styles || []).length} aktiv).`;
+    await refreshStylesList();
+  }
+}
+async function resetDefaultStyles() {
+  const msg = document.getElementById('styleManagerMsg');
+  const r = await fetch('/api/styles', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'reset' }),
+  });
+  if (r.ok) {
+    if (msg) msg.textContent = 'Standard-Stile geladen.';
+    await refreshStylesList();
+  }
+}
+window.addEventListener('DOMContentLoaded', refreshStylesList);
+
 window.addEventListener('DOMContentLoaded', loadCurationStatus);
 </script>
-<table>
-        </table>
-      </div>
-    </section>
 
 <section class="card">
-      <h3>Entdeckte .so-Module (dsp_module_registry)</h3>
-      <table>
+      <h3>Entdeckte .so-Module (dsp_module_registry)</span><button id="toggleSoModulesBtn" type="button" onclick="event.stopPropagation();toggleSoModules()" style="padding:3px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:12px;">Aufklappen</button></h3>
+<div id="soModulesBody" style="display:none;margin-top:10px;">
+<table>
         <thead><tr><th>Modul</th><th>Runs</th><th>OK / Fail</th><th>Avg R</th><th>Best R</th><th>Status</th><th>Aktion</th></tr></thead>
         <tbody id="modulesBody"></tbody>
       </table>
-    </section>
+</div>
+</section>
   </main>
 
   <script>
@@ -695,7 +1209,32 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
     }
 
 
-    function switchTab(tabName) {
+    
+function stopWavPlayback() {
+  const el = document.getElementById('adminAudioPlayer');
+  if (el) {
+    try { el.pause(); el.currentTime = 0; } catch (_) {}
+  }
+  const lbl = document.getElementById('nowPlayingLabel');
+  if (lbl) lbl.textContent = 'Keine WAV ausgewählt';
+}
+
+
+
+
+
+function toggleSoModules(forceState) {
+  const body = document.getElementById('soModulesBody');
+  const btn = document.getElementById('toggleSoModulesBtn');
+  if (!body) return;
+  const cur = body.style.display;
+  const isHidden = (cur === 'none') || (cur === '' && window.getComputedStyle(body).display === 'none');
+  const nextOpen = (typeof forceState === 'boolean') ? forceState : isHidden;
+  body.style.display = nextOpen ? 'block' : 'none';
+  if (btn) btn.textContent = nextOpen ? 'Zuklappen' : 'Aufklappen';
+}
+
+function switchTab(tabName) {
       const valid = ['overview', 'loops', 'modules', 'config'];
       const target = valid.includes(tabName) ? tabName : 'overview';
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -708,6 +1247,7 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
       const secTopHits = document.getElementById('topHitsBody')?.closest('section.card');
       const secPattern = document.getElementById('patternAnalyzerCard');
       const secMods = document.getElementById('modulesBody')?.closest('section.card');
+      const secTagsQ = document.getElementById('tagsBox')?.closest('section.two-col');
       const secWorker = document.getElementById('workerControl');
 
       if (vOverview) vOverview.classList.toggle('active', target === 'overview');
@@ -727,12 +1267,30 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
         secMods.style.display = target === 'modules' ? 'block' : 'none';
         if (secMods.parentElement !== vModules) vModules.appendChild(secMods);
       }
-      if (secWorker) {
-        secWorker.style.display = (target === 'overview' || target === 'config') ? 'block' : 'none';
+      if (secTagsQ && vModules) {
+        if (secTagsQ.parentElement !== vModules) vModules.appendChild(secTagsQ);
+        secTagsQ.style.display = target === 'modules' ? 'grid' : 'none';
       }
+      if (secWorker) {
+        const showWorker = (target === 'overview' || target === 'config');
+        secWorker.style.display = showWorker ? 'block' : 'none';
+        const dest = (target === 'config' && vConfig) ? vConfig : vOverview;
+        if (showWorker && dest && secWorker.parentElement !== dest) {
+          dest.appendChild(secWorker);
+        }
+      }
+      if ((target === 'overview' || target === 'config') && typeof refreshWorkerUI === 'function') refreshWorkerUI();
       try { localStorage.setItem('synapsbrain_active_tab', target); } catch (_) {}
-      if (target === 'loops' && typeof refreshLoops === 'function') refreshLoops();
-      if (target === 'loops' && typeof loadCurationStatus === 'function') loadCurationStatus();
+      if (target === 'loops') {
+        if (typeof refreshLoops === 'function') refreshLoops();
+        if (typeof loadCurationStatus === 'function') loadCurationStatus();
+      } else if (target === 'modules') {
+        if (typeof renderWavBrowser === 'function') renderWavBrowser(true);
+        if (typeof refreshModules === 'function') refreshModules();
+      } else if (target === 'config') {
+        if (typeof refreshWorkerUI === 'function') refreshWorkerUI();
+        if (typeof loadLogs === 'function') loadLogs();
+      }
     }
 
     function updateOverviewSummaries(st, hits, loopsData) {
@@ -767,7 +1325,7 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
         <div class="card"><div class="muted">DB Größe / WAL</div><div class="kpi">${st.db_size_mb} / ${st.wal_size_mb} MB</div><div class="muted">Mode: ${st.journal_mode}</div></div>
         <div class="card"><div class="muted">Module Aktiv / Quarantäne</div><div class="kpi">${st.modules_active} / ${st.modules_quarantined}</div><div class="muted">Gesamt: ${st.modules_total}</div></div>
         <div class="card"><div class="muted">WAV Evaluations</div><div class="kpi">${st.wav_evaluations}</div><div class="muted">Pattern Evals: ${st.pattern_evaluations}</div></div>
-        <div class="card"><div class="muted">Behaltene Top-WAVs</div><div class="kpi">${st.kept_wav_count}</div><div class="muted">${(st.kept_wav_files || []).join(', ') || 'keine'}</div></div>
+        <div class="card"><div class="muted">Behaltene Top-WAVs</div><div class="kpi">${st.kept_wav_count}</div></div>
       `;
 
         const form = document.getElementById('cfgForm');
@@ -796,7 +1354,7 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
         if (topHitsEl) {
           topHitsEl.innerHTML = (hits.hits || []).map((h, idx) => {
             const rew = Number(h.reward_score ?? h.reward ?? 0).toFixed(4);
-            return `<tr><td>#${idx + 1}</td><td><strong>${rew}</strong></td><td>${h.role || '-'}</td><td>${h.dsp_module || '-'}</td><td>${h.pattern_sig || '-'}</td><td class="muted">${h.kept_wav_path || '-'}</td></tr>`;
+            return `<tr><td>#${idx + 1}</td><td><strong>${rew}</strong></td><td>${h.role || '-'}</td><td>${h.dsp_module || '-'}</td><td>${h.pattern_sig || '-'}</td><td class="muted">${h.kept_wav_path ? h.kept_wav_path : '<span class="muted">nicht behalten</span>'}</td></tr>`;
           }).join('') || '<tr><td colspan="6" class="muted">Noch keine WAV-Evaluations vorhanden.</td></tr>';
         }
 
@@ -828,12 +1386,16 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
       const form = ev.target;
       const payload = {
         keep_top: Number(form.keep_top.value),
+        min_keep_reward: Number(form.min_keep_reward.value),
+        keep_per_role: Number(form.keep_per_role.value),
+        batch_iterations: Number(form.batch_iterations.value),
+        loop_sleep_sec: Number(form.loop_sleep_sec.value),
+        keep_decisions: Number(form.keep_decisions.value),
+        default_profile: form.default_profile.value,
         quarantine_threshold: Number(form.quarantine_threshold.value),
         quarantine_cooldown_sec: Number(form.quarantine_cooldown_sec.value),
         exploration_weight: Number(form.exploration_weight.value),
         new_module_bonus: Number(form.new_module_bonus.value),
-        batch_iterations: Number(form.batch_iterations.value),
-        default_profile: form.default_profile.value,
       };
       await api('/api/config', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
       document.getElementById('cfgMsg').textContent = 'Konfiguration gespeichert.';
@@ -847,7 +1409,9 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
       const topStyleHtml = (data.top_styles || []).slice(0, 6).map(x => `<span class="pill">${x.style} (${x.count})</span>`).join('');
       const statsEl = document.getElementById('loopStatsBox');
       if (statsEl) {
-        statsEl.innerHTML = `<div style="margin-bottom:6px;"><strong>Loops gesamt: ${data.total_loops ?? 0}</strong> &nbsp; ${byTypeHtml}</div><div class="muted">Top-Stile: ${topStyleHtml || '-'}</div>`;
+        statsEl.innerHTML = `<div style="margin-bottom:6px;"><strong>Loops gesamt: ${data.total_loops ?? 0}</strong> &nbsp; ${byTypeHtml}</div><div class="muted">Top-Stile: ${topStyleHtml || '-'}
+  
+</div>`;
       }
       const bodyEl = document.getElementById('loopsBody');
       if (bodyEl) {
@@ -905,30 +1469,12 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
     setInterval(refreshAll, 5000);
   </script>
 
-<div id="workerControl" style="border:1px solid #444;border-radius:8px;padding:12px;margin:12px 0;background:#181a1f;color:#eee;font-family:sans-serif;">
-  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;">
-    <div>
-      <strong>24/7 Worker (synapsbrain-worker.service):</strong>
-      <span id="wkBadge" style="padding:2px 8px;border-radius:4px;background:#333;margin-left:6px;">lade...</span>
-      <span id="wkMeta" style="opacity:0.75;font-size:0.9em;margin-left:8px;"></span>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-      <button type="button" onclick="wkControl('stop')">Pause (Stop)</button>
-      <button type="button" onclick="wkControl('start')">Start</button>
-      <button type="button" onclick="wkControl('restart')">Restart</button>
-      <label style="margin-left:8px;font-size:0.9em;">Batch Iters:
-        <input id="wkBatchIters" type="number" min="1" max="200" value="10" style="width:64px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
-      </label>
-      <button type="button" onclick="wkRunBatch()">Run Batch</button>
-    </div>
-  </div>
-  <div id="wkBatchState" style="margin-top:8px;font-size:0.9em;opacity:0.9;"></div>
-  <pre id="wkLogs" style="margin-top:8px;max-height:170px;overflow:auto;background:#101216;padding:8px;border-radius:6px;font-size:12px;line-height:1.35;"></pre>
-</div>
+
 <script>
 async function refreshWorkerUI() {
   try {
-    const res = await fetch('/api/worker/status');
+    const res = await fetch('/api/worker/status', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const badge = document.getElementById('wkBadge');
     const meta = document.getElementById('wkMeta');
@@ -942,6 +1488,13 @@ async function refreshWorkerUI() {
       const dec = data.db && data.db.decision_rows != null ? data.db.decision_rows : '?';
       const wav = data.db && data.db.wav_evaluation_rows != null ? data.db.wav_evaluation_rows : '?';
       meta.textContent = `PID ${data.main_pid || '-'} | decisions: ${dec} | wav_evals: ${wav}`;
+      const pwEl = document.getElementById('pwStats');
+      if (pwEl && data.db) {
+        const ku = data.db.pattern_kept_unused ?? 0;
+        const kd = data.db.pattern_kept_used ?? 0;
+        const ds = data.db.pattern_discarded ?? 0;
+        pwEl.textContent = `Pool bereit (kept, ungenutzt): ${ku} | an WAV übergeben: ${kd} | verworfen: ${ds}`;
+      }
     }
     if (bState && data.batch_job) {
       const bj = data.batch_job;
@@ -970,10 +1523,17 @@ async function refreshWorkerUI() {
       }
     }
     if (logsEl && Array.isArray(data.logs)) {
-      logsEl.textContent = data.logs.join('\n');
+      logsEl.textContent = data.logs.join('\\n');
       logsEl.scrollTop = logsEl.scrollHeight;
     }
-  } catch (e) {}
+  } catch (e) {
+    console.error('refreshWorkerUI error:', e);
+    const badge = document.getElementById('wkBadge');
+    if (badge) {
+      badge.textContent = 'fehler';
+      badge.style.background = '#6e2323';
+    }
+  }
 }
 async function wkControl(action) {
   await fetch('/api/worker/control', {
@@ -995,8 +1555,181 @@ async function wkRunBatch() {
 }
 refreshWorkerUI();
 setInterval(refreshWorkerUI, 4000);
+
+
+let _cachedWavs = [];
+
+function _detectWavRole(name) {
+  const low = String(name || '').toLowerCase();
+  for (const r of ['dub_chord', 'melody', 'bass', 'kick', 'perc', 'hat']) {
+    if (low.includes(r)) return r;
+  }
+  return '-';
+}
+
+function _extractWavReward(name) {
+  const m = String(name || '').match(/_r([0-9]+(?:\.[0-9]+)?)/i);
+  return m ? parseFloat(m[1]) : -1;
+}
+
+
+function playWavFromSelect(wavPath) {
+  if (!wavPath) return;
+  const sel = document.getElementById('wavQuickSelect');
+  const txt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+  playWavPath(wavPath, txt);
+}
+
+async function playWavPath(wavPath, titleText = '', _retried = false) {
+  const player = document.getElementById('adminAudioPlayer');
+  const lbl = document.getElementById('nowPlayingLabel');
+  if (!player || !wavPath) return;
+  const fname = String(wavPath).split('/').pop() || wavPath;
+  const url = `/api/wav?path=${encodeURIComponent(wavPath)}`;
+
+  player.onerror = async () => {
+    player.onerror = null;
+    player.removeAttribute('src');
+    player.load();
+    if (lbl) lbl.textContent = `Nicht abspielbar / nicht mehr vorhanden: ${fname}`;
+    await refreshPlayableWavs(true);
+  };
+
+  player.src = url;
+  if (lbl) lbl.textContent = titleText || fname;
+  player.play().catch(() => {});
+}
+
+function renderWavBrowser() {
+  const tbody = document.getElementById('wavBrowserBody');
+  if (!tbody) return;
+  const q = (document.getElementById('wavFilterInput')?.value || '').trim().toLowerCase();
+  const sortMode = document.getElementById('wavSortSelect')?.value || 'newest';
+
+  let rows = _cachedWavs.filter(w => {
+    if (!q) return true;
+    const role = _detectWavRole(w.name);
+    return String(w.name || '').toLowerCase().includes(q)
+      || String(w.path || '').toLowerCase().includes(q)
+      || role.includes(q);
+  });
+
+  rows = rows.slice().sort((a, b) => {
+    if (sortMode === 'name_asc') return String(a.name || '').localeCompare(String(b.name || ''));
+    if (sortMode === 'name_desc') return String(b.name || '').localeCompare(String(a.name || ''));
+    if (sortMode === 'size_desc') return Number(b.size_kb || 0) - Number(a.size_kb || 0);
+    if (sortMode === 'reward_desc') return _extractWavReward(b.name) - _extractWavReward(a.name);
+    return Number(b.mtime || 0) - Number(a.mtime || 0);
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="muted" style="padding:8px;">Keine passenden WAV-Dateien gefunden.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map(w => {
+    const p = String(w.path || '');
+    const n = String(w.name || '');
+    const role = _detectWavRole(n);
+    const sz = Number(w.size_kb || 0).toFixed(1);
+    const safeP = p.replace(/'/g, "\\'");
+    const safeN = n.replace(/'/g, "\\'");
+    return `<tr style="border-bottom:1px solid #1e293b;">
+      <td style="padding:2px 6px;"><button type="button" onclick="playWavPath('${safeP}', '${safeN}')" style="padding:1px 6px;border-radius:3px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:11px;">Play</button></td>
+      <td style="padding:2px 6px;font-family:monospace;font-size:11px;word-break:break-all;">${n}</td>
+      <td style="padding:2px 6px;font-size:11px;">${role}</td>
+      <td style="padding:2px 6px;font-size:11px;white-space:nowrap;">${sz} KB</td>
+      <td style="padding:2px 6px;font-size:10px;word-break:break-all;" class="muted">${p}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function refreshPlayableWavs(forceRender = false) {
+  try {
+    const res = await fetch('/api/wavs?limit=1000', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    _cachedWavs = Array.isArray(data.wavs) ? data.wavs : [];
+    const sel = document.getElementById('wavQuickSelect');
+    if (sel) {
+      const prev = sel.value;
+      const opts = ['<option value="">-- WAV wählen --</option>'];
+      for (const w of _cachedWavs) {
+        opts.push(`<option value="${w.path}">${w.name} (${w.size_kb} KB)</option>`);
+      }
+      sel.innerHTML = opts.join('');
+      if (prev) sel.value = prev;
+    }
+    const activeFilter = (document.getElementById('wavFilterInput')?.value || '').trim();
+    const isPlaying = player && !player.paused && !player.ended && player.currentSrc;
+    if (forceRender || (!activeFilter && !isPlaying) || !document.getElementById('wavBrowserBody')?.children.length) {
+      renderWavBrowser();
+    }
+  } catch (_) {}
+}
+
+
+refreshPlayableWavs(true);
 </script>
 
+
+<script>
+window.toggleCfgHelp = function(btn) {
+  const field = btn && btn.closest('.cfg-field');
+  if (field) field.classList.toggle('is-open');
+};
+window.toggleAllCfgHelp = function() {
+  const view = document.getElementById('view-config');
+  if (!view) return;
+  const willShow = !view.classList.contains('show-all-help');
+  view.classList.toggle('show-all-help', willShow);
+  if (!willShow) {
+    view.querySelectorAll('.cfg-field.is-open').forEach((el) => el.classList.remove('is-open'));
+  }
+};
+</script>
+
+
+
+
+<script>
+
+(function() {
+  function applyTabScope() {
+    const activeBtn = document.querySelector('.tab-btn.active');
+    const tab = activeBtn?.dataset?.tab || 'overview';
+    const pat = document.getElementById('patternAnalyzerCard');
+    const vLoops = document.getElementById('view-loops');
+    if (pat) {
+      if (tab === 'loops') {
+        if (vLoops && pat.parentElement !== vLoops) vLoops.appendChild(pat);
+        pat.style.display = 'block';
+      } else {
+        pat.style.display = 'none';
+      }
+    }
+    document.querySelectorAll('span, button, a, div').forEach(el => {
+      if (el.children.length === 0 && /^role_[a-z0-9_]+(\s*\(\d+\))?$/i.test((el.textContent || '').trim())) {
+        el.style.borderColor = '#38bdf8';
+        el.style.opacity = '0.85';
+      }
+    });
+  }
+
+  function ensureActiveTabVisible() {
+    const activeBtn = document.querySelector('.tab-btn.active');
+    const cur = activeBtn?.dataset?.tab || localStorage.getItem('synapsbrain_active_tab') || 'overview';
+    if (typeof window.switchTab === 'function') {
+      window.switchTab(cur);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureActiveTabVisible);
+  } else {
+    ensureActiveTabVisible();
+  }
+})();
+</script>
 </body>
 </html>
 """
@@ -1022,8 +1755,215 @@ def _init_worker_state(self) -> None:
             "error": "",
         }
 
+def _format_worker_log_lines(raw_lines: list[str], limit: int = 12) -> list[str]:
+    import json as _json
+    import re as _re
+
+    cleaned: list[str] = []
+    json_buf: list[str] = []
+    json_prefix = ""
+    brace_depth = 0
+    rows_buf: list[str] = []
+    rows_prefix = ""
+
+    def _flush_rows() -> None:
+        nonlocal rows_buf, rows_prefix
+        if not rows_buf:
+            return
+        cleaned.append(f"{rows_prefix}[db-rows] " + " | ".join(rows_buf))
+        rows_buf = []
+        rows_prefix = ""
+
+    def _flush_json() -> None:
+        nonlocal json_buf, json_prefix, brace_depth
+        if not json_buf:
+            return
+        blob = " ".join(part.strip() for part in json_buf if part.strip())
+        json_buf = []
+        brace_depth = 0
+
+        candidate = blob
+        m_kv = _re.match(r'^"([^"]+)"\s*:\s*(\{.*\})\s*,?$', candidate)
+        if m_kv:
+            candidate = m_kv.group(2)
+        elif candidate.endswith(","):
+            candidate = candidate[:-1].strip()
+
+        try:
+            parsed = _json.loads(candidate)
+            if isinstance(parsed, dict):
+                if "db_bytes" in parsed and isinstance(parsed["db_bytes"], (int, float)):
+                    parsed = dict(parsed, db_mb=round(parsed["db_bytes"] / (1024 * 1024), 1))
+                if "max_db_bytes" in parsed and isinstance(parsed["max_db_bytes"], (int, float)):
+                    parsed = dict(parsed, max_db_mb=round(parsed["max_db_bytes"] / (1024 * 1024), 0))
+                prio = [
+                    "status", "event", "mode", "role", "module",
+                    "db_mb", "max_db_mb", "decisions", "decision_rows",
+                    "wav_evaluation_rows", "pattern_score_rows", "kept",
+                    "discarded", "error", "message"
+                ]
+                keys = [k for k in prio if k in parsed and parsed[k] is not None]
+                if not keys:
+                    keys = list(parsed.keys())[:6]
+                summary = ", ".join(f"{k}={parsed[k]}" for k in keys)
+                cleaned.append(f"{json_prefix}{{ {summary} }}".strip())
+                json_prefix = ""
+                return
+        except Exception:
+            pass
+
+        kv_pairs = _re.findall(r'"([a-zA-Z0-9_]+)"\s*:\s*("[^"]*"|-?[0-9]+(?:\.[0-9]+)?)', blob)
+        if kv_pairs:
+            kv_map = {k: v.strip('"') for k, v in kv_pairs}
+            if "db_bytes" in kv_map:
+                try:
+                    kv_map["db_mb"] = str(round(float(kv_map["db_bytes"]) / (1024 * 1024), 1))
+                except Exception:
+                    pass
+            if "max_db_bytes" in kv_map:
+                try:
+                    kv_map["max_db_mb"] = str(round(float(kv_map["max_db_bytes"]) / (1024 * 1024), 0))
+                except Exception:
+                    pass
+            summary_keys = [
+                k for k in (
+                    "status", "event", "mode", "role", "module",
+                    "db_mb", "max_db_mb", "telemetry_rows", "rollup_rows",
+                    "decision_rows", "wav_evaluation_rows", "pattern_score_rows",
+                    "kept", "discarded", "error", "message"
+                ) if k in kv_map
+            ]
+            if summary_keys:
+                compact_stats = " | ".join(f"{k}={kv_map[k]}" for k in summary_keys)
+                cleaned.append(f"{json_prefix}[stats] {compact_stats}".strip())
+                json_prefix = ""
+                return
+        compact = " ".join(blob.split())
+        if compact and compact not in ("{", "}", "[", "]", "],", "},"):
+            cleaned.append(f"{json_prefix}{compact}".strip())
+        json_prefix = ""
+
+    for raw in raw_lines:
+        line = raw.rstrip()
+        if not line.strip():
+            continue
+        prefix = ""
+        payload = line
+        if ": " in line:
+            parts = line.split(": ", 1)
+            if len(parts[0]) <= 80:
+                prefix = parts[0] + ": "
+                payload = parts[1]
+
+        stripped = payload.strip().rstrip(",")
+
+        m_rows = _re.match(r'^"([a-zA-Z0-9_]*_rows)"\s*:\s*([^,}]+)$', stripped)
+        if m_rows and not json_buf:
+            if not rows_buf:
+                rows_prefix = prefix
+            rows_buf.append(f"{m_rows.group(1)}={m_rows.group(2).strip()}")
+            continue
+        else:
+            _flush_rows()
+
+        if stripped in ("{", "}", "[", "]") and not json_buf:
+            continue
+
+        opens = stripped.count("{")
+        closes = stripped.count("}")
+        if opens > 0 and not json_buf:
+            json_prefix = prefix
+            json_buf = [stripped]
+            brace_depth = opens - closes
+            if brace_depth <= 0:
+                _flush_json()
+            continue
+
+        if json_buf:
+            json_buf.append(stripped)
+            brace_depth += opens - closes
+            if brace_depth <= 0:
+                _flush_json()
+            continue
+
+        cleaned.append(f"{prefix}{payload.strip()}".strip())
+
+    _flush_rows()
+    _flush_json()
+    return cleaned[-limit:]
+
+    def _flush_json() -> None:
+        nonlocal json_buf, json_prefix
+        if not json_buf:
+            return
+        blob = " ".join(part.strip() for part in json_buf if part.strip())
+        json_buf = []
+        import json as _json
+        try:
+            parsed = _json.loads(blob)
+            if isinstance(parsed, dict):
+                keys = [
+                    k for k in (
+                        "status", "event", "mode", "role", "module",
+                        "decisions", "decision_rows", "wav_evaluation_rows",
+                        "pattern_score_rows", "kept", "discarded", "error", "message"
+                    ) if k in parsed and parsed[k] is not None
+                ]
+                if not keys:
+                    keys = list(parsed.keys())[:5]
+                summary = ", ".join(f"{k}={parsed[k]}" for k in keys)
+                cleaned.append(f"{json_prefix}{{ {summary} }}".strip())
+                json_prefix = ""
+                return
+        except Exception:
+            pass
+        compact = " ".join(blob.split())
+        if compact and compact not in ("{", "}"):
+            cleaned.append(f"{json_prefix}{compact}".strip())
+        json_prefix = ""
+
+    for raw in raw_lines:
+        line = raw.rstrip()
+        if not line.strip():
+            continue
+        # Journalctl-Prefix wie "2026-12-17T09:57:28+00:00 audio python[338175]: " trennen
+        prefix = ""
+        payload = line
+        if ": " in line:
+            parts = line.split(": ", 1)
+            if len(parts[0]) <= 80:
+                prefix = parts[0] + ": "
+                payload = parts[1]
+
+        stripped = payload.strip()
+        if stripped in ("{", "}") and not json_buf:
+            continue
+
+        if stripped.startswith("{") and not stripped.endswith("}"):
+            _flush_json()
+            json_prefix = prefix
+            json_buf = [stripped]
+            continue
+
+        if json_buf:
+            json_buf.append(stripped)
+            if stripped.endswith("}"):
+                _flush_json()
+            continue
+
+        cleaned.append(f"{prefix}{stripped}".strip())
+
+    _flush_json()
+    return cleaned[-limit:]
+
+
 def get_worker_status(self) -> dict[str, Any]:
     self._init_worker_state()
+    now = time.monotonic()
+    cached = getattr(self, "_worker_status_cache", None)
+    if cached and (now - cached[0]) < 5.0:
+        return dict(cached[1])
+
     service_name = "synapsbrain-worker.service"
     active_state = "unknown"
     sub_state = "unknown"
@@ -1033,7 +1973,7 @@ def get_worker_status(self) -> dict[str, Any]:
             ["systemctl", "is-active", service_name],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=2,
         )
         active_state = (r.stdout or "").strip() or "unknown"
     except Exception as exc:
@@ -1044,13 +1984,13 @@ def get_worker_status(self) -> dict[str, Any]:
             ["systemctl", "show", service_name, "--property=MainPID,SubState", "--value"],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=2,
         )
         lines = (r.stdout or "").strip().splitlines()
         if len(lines) >= 1 and lines[0].strip().isdigit():
             main_pid = int(lines[0].strip())
-        if len(lines) >= 2:
-            sub_state = lines[1].strip() or "unknown"
+        if len(lines) >= 2 and lines[1].strip():
+            sub_state = lines[1].strip()
     except Exception:
         pass
 
@@ -1060,29 +2000,69 @@ def get_worker_status(self) -> dict[str, Any]:
             ["journalctl", "-u", service_name, "-n", "12", "--no-pager", "-o", "short-iso"],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=2,
         )
-        logs = [ln for ln in (r.stdout or "").splitlines() if ln.strip()]
+        raw_logs = [ln for ln in (r.stdout or "").splitlines() if ln.strip()]
+        logs = _format_worker_log_lines(raw_logs, limit=12)
     except Exception as exc:
         logs = [f"log-error: {exc}"]
 
-    db_counts = {"decision_rows": None, "wav_evaluation_rows": None}
+    db_counts: dict[str, int | bool | str | None] = {
+        "decision_rows": None,
+        "wav_evaluation_rows": None,
+        "pattern_kept_unused": None,
+        "pattern_kept_used": None,
+        "pattern_discarded": None,
+        "pattern_worker_active": False,
+    }
     try:
-        conn = sqlite3.connect(str(self.db_path), timeout=5.0)
+        conn = sqlite3.connect(str(self.db_path), timeout=2.0)
         try:
+            conn.execute("PRAGMA busy_timeout = 2000")
+            conn.execute("PRAGMA query_only = ON")
             cur = conn.execute("SELECT COUNT(*) FROM brain_decisions")
             db_counts["decision_rows"] = int(cur.fetchone()[0])
             cur = conn.execute("SELECT COUNT(*) FROM wav_evaluations")
             db_counts["wav_evaluation_rows"] = int(cur.fetchone()[0])
+            has_pc = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern_candidates'"
+            ).fetchone()
+            if has_pc:
+                db_counts["pattern_kept_unused"] = int(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM pattern_candidates WHERE status='kept' AND used_for_wav=0"
+                    ).fetchone()[0]
+                )
+                db_counts["pattern_kept_used"] = int(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM pattern_candidates WHERE status='kept' AND used_for_wav=1"
+                    ).fetchone()[0]
+                )
+                db_counts["pattern_discarded"] = int(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM pattern_candidates WHERE status='discarded'"
+                    ).fetchone()[0]
+                )
         finally:
             conn.close()
+    except Exception as exc:
+        db_counts["db_error"] = f"{type(exc).__name__}: {exc}"
+
+    try:
+        pw_r = subprocess.run(
+            ["systemctl", "is-active", "synapsbrain-pattern-worker.service"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        db_counts["pattern_worker_active"] = (pw_r.stdout or "").strip() == "active"
     except Exception:
-        pass
+        db_counts["pattern_worker_active"] = False
 
     with self._worker_lock:
         batch_snapshot = dict(self._batch_job)
 
-    return {
+    payload = {
         "service": service_name,
         "active": active_state == "active",
         "active_state": active_state,
@@ -1090,8 +2070,10 @@ def get_worker_status(self) -> dict[str, Any]:
         "main_pid": main_pid,
         "batch_job": batch_snapshot,
         "db": db_counts,
-        "logs": logs[-12:],
+        "logs": _format_worker_log_lines(logs, limit=12),
     }
+    self._worker_status_cache = (time.monotonic(), payload)
+    return dict(payload)
 
 def control_worker(self, action: str) -> dict[str, Any]:
     self._init_worker_state()
@@ -1237,18 +2219,43 @@ def trigger_batch(self, iterations: int | None = None) -> dict[str, Any]:
         except Exception as exc:
             logs = [f"log-error: {exc}"]
 
-        db_counts: dict[str, int | None] = {"decision_rows": None, "wav_evaluation_rows": None}
+        db_counts: dict[str, int | None] = {
+            "decision_rows": None,
+            "wav_evaluation_rows": None,
+            "pattern_kept_unused": 0,
+            "pattern_kept_used": 0,
+            "pattern_discarded": 0,
+        }
         try:
-            conn = sqlite3.connect(str(self.db_path), timeout=5.0)
+            conn = sqlite3.connect(str(self.db_path), timeout=10.0)
             try:
                 cur = conn.execute("SELECT COUNT(*) FROM brain_decisions")
                 db_counts["decision_rows"] = int(cur.fetchone()[0])
                 cur = conn.execute("SELECT COUNT(*) FROM wav_evaluations")
                 db_counts["wav_evaluation_rows"] = int(cur.fetchone()[0])
+                has_pc = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern_candidates'"
+                ).fetchone()
+                if has_pc:
+                    db_counts["pattern_kept_unused"] = int(
+                        conn.execute(
+                            "SELECT COUNT(*) FROM pattern_candidates WHERE status='kept' AND used_for_wav=0"
+                        ).fetchone()[0]
+                    )
+                    db_counts["pattern_kept_used"] = int(
+                        conn.execute(
+                            "SELECT COUNT(*) FROM pattern_candidates WHERE status='kept' AND used_for_wav=1"
+                        ).fetchone()[0]
+                    )
+                    db_counts["pattern_discarded"] = int(
+                        conn.execute(
+                            "SELECT COUNT(*) FROM pattern_candidates WHERE status='discarded'"
+                        ).fetchone()[0]
+                    )
             finally:
                 conn.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            db_counts["db_error"] = str(exc)
 
         with self._worker_lock:
             batch_snapshot = dict(self._batch_job)
@@ -1358,6 +2365,129 @@ for _wk_fn_name in ("_init_worker_state", "get_worker_status", "control_worker",
         setattr(BrainAdminBackend, _wk_fn_name, globals()[_wk_fn_name])
 
 
+
+# --- FINAL WAV & LOOP GENERATOR BINDINGS ---
+def _fn_list_playable_wavs(self, limit: int = 30) -> list[dict[str, Any]]:
+    allowed_roots = [
+        self.keep_dir.resolve(),
+        (self.db_path.parent / "eval_wavs").resolve(),
+        self.db_path.parent.resolve(),
+    ]
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for root in allowed_roots:
+        if not root.exists():
+            continue
+        try:
+            for p in sorted(root.rglob("*.wav"), key=lambda x: x.stat().st_mtime, reverse=True):
+                rp = p.resolve()
+                if rp not in seen and rp.is_file():
+                    seen.add(rp)
+                    found.append(rp)
+                    if len(found) >= limit:
+                        break
+        except Exception:
+            continue
+        if len(found) >= limit:
+            break
+
+    items: list[dict[str, Any]] = []
+    for p in found[:limit]:
+        try:
+            st = p.stat()
+            items.append({
+                "name": p.name,
+                "path": str(p),
+                "size_kb": round(st.st_size / 1024.0, 1),
+                "mtime": st.st_mtime,
+            })
+        except Exception:
+            continue
+    return items
+
+
+def _fn_resolve_wav_file(self, raw_path: str) -> Path | None:
+    if not raw_path or not raw_path.strip():
+        return None
+    cand = Path(raw_path.strip())
+    if not cand.is_absolute():
+        cand = (self.db_path.parent / "eval_wavs" / cand.name)
+    try:
+        resolved = cand.resolve()
+    except Exception:
+        return None
+    if not resolved.exists() or not resolved.is_file() or resolved.suffix.lower() != ".wav":
+        return None
+    allowed_roots = [
+        self.keep_dir.resolve(),
+        (self.db_path.parent / "eval_wavs").resolve(),
+        self.db_path.parent.resolve(),
+    ]
+    for root in allowed_roots:
+        try:
+            resolved.relative_to(root)
+            return resolved
+        except ValueError:
+            continue
+    return None
+
+
+def _fn_get_loop_generators(self) -> dict[str, Any]:
+    default_roles = [
+        {"role": "kick", "loop_type": "rhythm", "label": "Kick / Groove"},
+        {"role": "bass", "loop_type": "bassline", "label": "Bassline"},
+        {"role": "dub_chord", "loop_type": "chord_stab", "label": "Dub Chord / Stab"},
+        {"role": "melody", "loop_type": "melody", "label": "Melody / Arp"},
+        {"role": "perc", "loop_type": "rhythm", "label": "Percussion"},
+        {"role": "hat", "loop_type": "rhythm", "label": "Hi-Hat"},
+    ]
+    enabled_list = self.config.get("enabled_loop_roles")
+    if not isinstance(enabled_list, list):
+        enabled_set = {r["role"] for r in default_roles}
+    else:
+        enabled_set = {str(x) for x in enabled_list}
+
+    counts_by_type: dict[str, int] = {}
+    if self.db_path.exists():
+        with self._connect_ro() as conn:
+            tables = self._table_names(conn)
+            if "loops" in tables:
+                cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(loops)").fetchall()}
+                if "loop_type" in cols:
+                    for row in conn.execute("SELECT loop_type, COUNT(*) AS c FROM loops GROUP BY loop_type"):
+                        counts_by_type[str(row["loop_type"] or "")] = int(row["c"] or 0)
+
+    modules = []
+    for item in default_roles:
+        role = item["role"]
+        ltype = item["loop_type"]
+        modules.append({
+            "role": role,
+            "loop_type": ltype,
+            "label": item["label"],
+            "enabled": role in enabled_set,
+            "loop_type_count": counts_by_type.get(ltype, 0),
+        })
+    return {"modules": modules, "enabled_roles": sorted(enabled_set)}
+
+
+def _fn_set_loop_generators_config(self, body: dict[str, Any]) -> dict[str, Any]:
+    roles = body.get("enabled_roles")
+    if not isinstance(roles, list):
+        roles = []
+    allowed = {"kick", "bass", "dub_chord", "melody", "perc", "hat"}
+    cleaned = [str(r) for r in roles if str(r) in allowed]
+    self.config["enabled_loop_roles"] = cleaned
+    self.save_config(self.config)
+    return self.get_loop_generators()
+
+
+setattr(BrainAdminBackend, "list_playable_wavs", _fn_list_playable_wavs)
+setattr(BrainAdminBackend, "resolve_wav_file", _fn_resolve_wav_file)
+setattr(BrainAdminBackend, "get_loop_generators", _fn_get_loop_generators)
+setattr(BrainAdminBackend, "set_loop_generators_config", _fn_set_loop_generators_config)
+
+
 def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
     class AdminHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
@@ -1369,7 +2499,10 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
-            self.wfile.write(raw)
+            try:
+                self.wfile.write(raw)
+            except (BrokenPipeError, ConnectionResetError):
+                return
 
         def _send_html(self, html: str) -> None:
             raw = html.encode("utf-8")
@@ -1398,6 +2531,8 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 self._send_json(200, backend.config)
             elif parsed.path == "/api/tags":
                 self._send_json(200, backend.get_tags_summary())
+            elif parsed.path == "/api/styles":
+                self._send_json(200, backend.get_styles_state())
             elif parsed.path == "/api/loops/curation":
                 self._send_json(200, backend.get_curation_status())
             elif parsed.path == "/api/loops":
@@ -1407,6 +2542,27 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 self._send_json(200, backend.get_loops_overview(style=style, loop_type=ltype, limit=limit))
             elif parsed.path == "/api/worker/status":
                 self._send_json(200, backend.get_worker_status())
+            elif parsed.path == "/api/wavs":
+                limit = int((qs.get("limit") or ["25"])[0])
+                self._send_json(200, {"wavs": backend.list_playable_wavs(limit=limit)})
+            elif parsed.path == "/api/wav":
+                raw_p = str((qs.get("path") or [""])[0])
+                wav_file = backend.resolve_wav_file(raw_p)
+                if not wav_file:
+                    self._send_json(404, {"error": "wav not found"})
+                else:
+                    data = wav_file.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "audio/wav")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    try:
+                        self.wfile.write(data)
+                    except (BrokenPipeError, ConnectionResetError):
+                        return
+            elif parsed.path == "/api/loops/generators":
+                self._send_json(200, backend.get_loop_generators())
             elif parsed.path == "/api/top-hits":
                 limit = int((qs.get("limit") or ["25"])[0])
                 role = str((qs.get("role") or [""])[0])

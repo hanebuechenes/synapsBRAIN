@@ -312,6 +312,15 @@ class BrainStorage:
                 ),
             )
             eval_id = int(cur.lastrowid or 0)
+            if sig_clean:
+                has_cand = self._conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern_candidates'"
+                ).fetchone()
+                if has_cand:
+                    self._conn.execute(
+                        "UPDATE pattern_candidates SET used_for_wav = 1 WHERE pattern_sig = ?",
+                        (sig_clean,),
+                    )
 
             if sig_clean:
                 prev = self._conn.execute(
