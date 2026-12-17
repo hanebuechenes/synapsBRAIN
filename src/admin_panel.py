@@ -1250,10 +1250,17 @@ function switchTab(tabName) {
       const secTagsQ = document.getElementById('tagsBox')?.closest('section.two-col');
       const secWorker = document.getElementById('workerControl');
 
-      if (vOverview) vOverview.classList.toggle('active', target === 'overview');
-      if (vLoops) vLoops.classList.toggle('active', target === 'loops');
-      if (vModules) vModules.classList.toggle('active', target === 'modules');
-      if (vConfig) vConfig.classList.toggle('active', target === 'config');
+      const subMap = [
+        [vOverview, target === 'overview'],
+        [vLoops, target === 'loops'],
+        [vModules, target === 'modules'],
+        [vConfig, target === 'config'],
+      ];
+      for (const [el, active] of subMap) {
+        if (!el) continue;
+        el.classList.toggle('active', active);
+        el.style.display = active ? 'block' : 'none';
+      }
 
       if (secPattern && vLoops) {
         secPattern.style.display = target === 'loops' ? 'block' : 'none';

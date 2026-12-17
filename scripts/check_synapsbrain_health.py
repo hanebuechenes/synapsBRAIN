@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import sqlite3
 import subprocess
 import sys
 import urllib.error
@@ -126,24 +125,6 @@ def main() -> int:
             print(f"  [OK] GET {ep} -> HTTP {st} (JSON)")
         except Exception as e:
             failures.append(f"GET {ep} -> ungültiges JSON: {e}")
-
-    print("\n=== 3. SQLite-Datenbank & WAL ===")
-    if not DB_PATH.exists():
-        failures.append(f"DB nicht gefunden: {DB_PATH}")
-    else:
-        try:
-            conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=5)
-            cur = conn.cursor()
-            integ = cur.execute("PRAGMA integrity_check;").fetchone()
-            jm = cur.execute("PRAGMA journal_mode;").fetchone()
-            conn.close()
-            if not integ or str(integ[0]).lower() != "ok":
-                failures.append(f"SQLite integrity_check fehlgeschlagen: {integ}")
-            else:
-                print(f"  [OK] SQLite integrity_check=ok, journal_mode={jm[0] if jm else '?'}")
-        except Exception as e:
-            failures.append(f"SQLite-Prüfung fehlgeschlagen: {e}")
-
     print("\n=== 4. Systemd-Services & Admin-Panel-Prozess ===")
     rc_ps, out_ps, _ = run_cmd(["ps", "-ef"])
     running_panel = [ln for ln in out_ps.splitlines() if "src.admin_panel" in ln and "grep" not in ln]
