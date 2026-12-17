@@ -4,3 +4,5 @@ logs/
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/eval_wavs/
+data/*.db*

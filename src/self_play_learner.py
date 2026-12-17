@@ -1,4 +1,5 @@
 from __future__ import annotations
+import signal
 
 import argparse
 import array
@@ -25,6 +26,8 @@ if _SRC_DIR not in _sys.path:
     _sys.path.insert(0, _SRC_DIR)
 
 from storage import BrainStorage
+from module_registry import ModuleRegistry
+from feature_tensor_tagger import extract_wide_tensor_and_features, generate_style_and_feeling_tags
 from track_planner import plan_track
 
 
@@ -545,6 +548,7 @@ def run_self_play_batch(
     render_cmd: str | None = None,
     keep_top: int = 3,
     keep_dir: Path = DEFAULT_KEEP_DIR,
+    registry: ModuleRegistry | None = None,
 ) -> list[dict[str, Any]]:
     """Erzeugt Kandidaten, rendert WAVs, misst Features und speichert Ergebnisse in SQLite."""
     scenarios = [
@@ -554,6 +558,17 @@ def run_self_play_batch(
         ("drums", "perc", "perc_poly", "F", "minor", "kinetic", 132.0),
     ]
 
+    own_registry = False
+    if registry is None:
+        db_p = getattr(storage, "db_path", None) or "/opt/synapsBrain/data/synaps_brain.db"
+        registry = ModuleRegistry(db_p)
+        own_registry = True
+    sync_summary = registry.sync_discovered(probe_params=False)
+    quarantined_names = {
+        str(q.get("module_name", "")).lower()
+        for q in sync_summary.get("quarantined", [])
+    }
+
     top_records: list[tuple[float, Path, dict[str, Any]]] = []
     results: list[dict[str, Any]] = []
 
@@ -561,7 +576,13 @@ def run_self_play_batch(
         tmp_dir = Path(tmp_str)
 
         for i in range(max(1, iterations)):
-            task, role, dsp_mod, key_name, scale_name, profile, bpm = scenarios[i % len(scenarios)]
+            task, role, scenario_mod, key_name, scale_name, profile, bpm = scenarios[i % len(scenarios)]
+            explore_pick = registry.select_module_for_role(role)
+            use_explore = (i % 3 == 2) or (scenario_mod.lower() in quarantined_names)
+            if use_explore and explore_pick:
+                dsp_mod = str(explore_pick["module_name"])
+            else:
+                dsp_mod = scenario_mod
             seed = int(base_seed) + i * 17
             payload = {
                 "protocol_version": 1,
@@ -606,19 +627,36 @@ def run_self_play_batch(
             pattern_sig = f"{role}:{sig_tag}"
 
             wav_tmp = tmp_dir / f"eval_{i:03d}_{seed}.wav"
-            ok = render_candidate_wav(
-                candidate=cand,
-                project=payload["project"],
-                target=payload["target"],
-                context=payload["context"],
-                wav_path=wav_tmp,
-                render_cmd_template=render_cmd,
-            )
+            try:
+                ok = render_candidate_wav(
+                    candidate=cand,
+                    project=payload["project"],
+                    target=payload["target"],
+                    context=payload["context"],
+                    wav_path=wav_tmp,
+                    render_cmd_template=render_cmd,
+                )
+            except Exception as exc:
+                q_info = registry.record_outcome(dsp_mod, success=False, error_msg=f"render_exc: {exc}")
+                if q_info.get("quarantined"):
+                    quarantined_names.add(dsp_mod.lower())
+                continue
             if not ok or not wav_tmp.exists():
+                q_info = registry.record_outcome(dsp_mod, success=False, error_msg="render failed or wav missing")
+                if q_info.get("quarantined"):
+                    quarantined_names.add(dsp_mod.lower())
                 continue
 
-            metrics = analyze_wav(wav_tmp, cand.get("pattern") or {}, payload["context"]["neighbor_tracks"])
-            reward = compute_reward(metrics, role=role, goal_profile=profile)
+            try:
+                metrics = analyze_wav(wav_tmp, cand.get("pattern") or {}, payload["context"]["neighbor_tracks"])
+                reward = compute_reward(metrics, role=role, goal_profile=profile)
+            except Exception as exc:
+                q_info = registry.record_outcome(dsp_mod, success=False, error_msg=f"analyze_exc: {exc}")
+                if q_info.get("quarantined"):
+                    quarantined_names.add(dsp_mod.lower())
+                continue
+
+            registry.record_outcome(dsp_mod, success=True, reward=reward)
 
             kept_path_str = ""
             if keep_top > 0:
@@ -640,13 +678,16 @@ def run_self_play_batch(
                 )
                 top_records.sort(key=lambda item: item[0], reverse=True)
 
-                existing_kept = {item[1] for item in top_records[:keep_top]}
-                for p in keep_dir.glob("*.wav"):
-                    if p not in existing_kept:
+                kept_slice = top_records[:keep_top]
+                existing_kept = {item[1] for item in kept_slice}
+                for existing_wav in keep_dir.glob("*.wav"):
+                    if existing_wav not in existing_kept:
                         try:
-                            p.unlink()
+                            existing_wav.unlink()
                         except OSError:
                             pass
+                # Verdrängte Einträge aus top_records entfernen, damit sie nicht erneut geschrieben werden
+                top_records = kept_slice
 
                 for rank_idx, (r_val, k_path, info) in enumerate(top_records[:keep_top]):
                     if info["src"].exists() and not k_path.exists():
@@ -679,8 +720,19 @@ def run_self_play_batch(
                 }
             )
 
+    if own_registry:
+        registry.close()
     return results
 
+
+
+def _sleep_interruptible(seconds: float, stop_flag: list[bool]) -> None:
+    remaining = max(0.0, float(seconds))
+    step = 0.25
+    while remaining > 0.0 and not stop_flag[0]:
+        chunk = step if remaining > step else remaining
+        time.sleep(chunk)
+        remaining -= chunk
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Autonomer Self-Play-WAV-Evaluator für synapsBrain")
@@ -688,22 +740,69 @@ def main() -> None:
     parser.add_argument("--iterations", type=int, default=6, help="Anzahl der Testläufe")
     parser.add_argument("--seed", type=int, default=500000, help="Basis-Seed")
     parser.add_argument("--render-cmd", default=None, help="Optionales externes Render-Kommando")
+    parser.add_argument("--keep-decisions", type=int, default=2500, help="Maximale Anzahl Einträge in brain_decisions")
     parser.add_argument("--keep-top", type=int, default=3, help="Anzahl der besten WAVs unter data/eval_wavs/")
+    parser.add_argument("--loop", action="store_true", help="Endlos im Loop laufen bis SIGTERM/SIGINT")
+    parser.add_argument("--sleep", type=float, default=5.0, help="Pause in Sekunden zwischen Loop-Durchlaeufen")
     args = parser.parse_args()
+    _stop = [False]
+    def _handle_sig(signum, frame):
+        _stop[0] = True
+    signal.signal(signal.SIGTERM, _handle_sig)
+    signal.signal(signal.SIGINT, _handle_sig)
+    while True:
+        if _stop[0]:
+            break
 
-    storage = BrainStorage(args.db)
+        storage = BrainStorage(args.db)
+        try:
+            res = run_self_play_batch(
+                storage=storage,
+                iterations=args.iterations,
+                base_seed=args.seed,
+                render_cmd=args.render_cmd,
+                keep_top=args.keep_top,
+            )
+            print(json.dumps({"evaluated": len(res), "results": res, "stats": storage.stats()}, indent=2))
+        finally:
+            storage.close()
+        if getattr(args, "db", None):
+            _keep_dec = getattr(args, "keep_decisions", 2500)
+            _pruned = prune_brain_decisions(args.db, _keep_dec)
+            if _pruned:
+                print(f"[pruning] brain_decisions bereinigt: -{_pruned} Zeilen (keep={_keep_dec})")
+
+
+
+        if not getattr(args, "loop", False) or _stop[0]:
+            break
+        _sleep_interruptible(getattr(args, "sleep", 5.0), _stop)
+
+def prune_brain_decisions(db_path: str, keep_rows: int = 2500) -> int:
+    """Löscht ältere Einträge aus brain_decisions, sodass maximal keep_rows verbleiben."""
+    if keep_rows <= 0:
+        return 0
+    import sqlite3
+    conn = sqlite3.connect(db_path, timeout=30.0)
     try:
-        res = run_self_play_batch(
-            storage=storage,
-            iterations=args.iterations,
-            base_seed=args.seed,
-            render_cmd=args.render_cmd,
-            keep_top=args.keep_top,
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=30000;")
+        cur = conn.execute(
+            """
+            DELETE FROM brain_decisions
+            WHERE id NOT IN (
+                SELECT id FROM brain_decisions ORDER BY id DESC LIMIT ?
+            )
+            """,
+            (keep_rows,),
         )
-        print(json.dumps({"evaluated": len(res), "results": res, "stats": storage.stats()}, indent=2))
+        deleted = cur.rowcount if cur.rowcount is not None and cur.rowcount > 0 else 0
+        conn.commit()
+        if deleted > 0:
+            conn.execute("PRAGMA wal_checkpoint(PASSIVE);")
+        return deleted
     finally:
-        storage.close()
-
+        conn.close()
 
 if __name__ == "__main__":
     main()
