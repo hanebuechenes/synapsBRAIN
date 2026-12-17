@@ -98,7 +98,6 @@ def main() -> int:
             "tagsBox",
             "quarantineBox",
             "cfgForm",
-            "workerControl",
         ]
         missing = [eid for eid in required_ids if eid not in parser.ids]
         if missing:

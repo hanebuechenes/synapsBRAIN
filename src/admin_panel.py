@@ -237,28 +237,47 @@ class BrainAdminBackend:
         return items
 
     def resolve_wav_file(self, raw_path: str) -> Path | None:
-        if not raw_path or not raw_path.strip():
+        if not raw_path or not str(raw_path).strip():
             return None
-        cand = Path(raw_path.strip())
-        if not cand.is_absolute():
-            cand = (self.db_path.parent / "eval_wavs" / cand.name)
-        try:
-            resolved = cand.resolve()
-        except Exception:
-            return None
-        if not resolved.exists() or not resolved.is_file() or resolved.suffix.lower() != ".wav":
-            return None
+        s = str(raw_path).strip()
         allowed_roots = [
             self.keep_dir.resolve(),
             (self.db_path.parent / "eval_wavs").resolve(),
             self.db_path.parent.resolve(),
         ]
-        for root in allowed_roots:
+
+        def _within_allowed(target: Path) -> Path | None:
             try:
-                resolved.relative_to(root)
-                return resolved
-            except ValueError:
-                continue
+                rt = target.resolve()
+            except Exception:
+                return None
+            if not rt.exists() or not rt.is_file() or rt.suffix.lower() != ".wav":
+                return None
+            for root in allowed_roots:
+                try:
+                    rt.relative_to(root)
+                    return rt
+                except ValueError:
+                    continue
+            return None
+
+        cand = Path(s)
+        direct = _within_allowed(cand)
+        if direct:
+            return direct
+
+        fname = Path(s).name
+        if fname and fname.lower().endswith(".wav"):
+            for root in allowed_roots:
+                if not root.exists():
+                    continue
+                try:
+                    for m in root.rglob(fname):
+                        found = _within_allowed(m)
+                        if found:
+                            return found
+                except Exception:
+                    continue
         return None
 
     def get_loop_generators(self) -> dict[str, Any]:
@@ -634,7 +653,7 @@ HTML_PAGE = """<!doctype html>
   <title>SynapsLabs · synapsBrain Admin</title>
   <style>
     :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --ok:#3fb950; --warn:#f85149; }
-    body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; background:var(--bg); color:var(--text); }
+    body { margin:0; padding-bottom:64px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; background:var(--bg); color:var(--text); }
     header { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
     main { max-width:1280px; margin:0 auto; padding:18px; display:grid; gap:16px; }
     .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
@@ -718,27 +737,6 @@ HTML_PAGE = """<!doctype html>
     </nav>
 
     <div id="view-overview" class="subview active">
-<div id="workerControl" style="box-sizing:border-box;width:100%;max-width:100%;border:1px solid #444;border-radius:8px;padding:12px;margin:12px 0;background:#181a1f;color:#eee;font-family:sans-serif;overflow:hidden;">
-  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;">
-    <div>
-      <strong>24/7 Worker (synapsbrain-worker.service):</strong>
-      <span id="wkBadge" style="padding:2px 8px;border-radius:4px;background:#333;margin-left:6px;">lade...</span>
-      <span id="wkMeta" style="opacity:0.75;font-size:0.9em;margin-left:8px;"></span>
-      <div id="pwMeta" style="opacity:0.85;font-size:0.88em;margin-top:6px;">Stufe 1 Pattern-Worker (synapsbrain-pattern-worker.service): <span id="pwStats">lade Pool...</span></div>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-      <button type="button" onclick="wkControl('stop')">Pause (Stop)</button>
-      <button type="button" onclick="wkControl('start')">Start</button>
-      <button type="button" onclick="wkControl('restart')">Restart</button>
-      <label style="margin-left:8px;font-size:0.9em;">Batch Iters:
-        <input id="wkBatchIters" type="number" min="1" max="200" value="10" style="width:64px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
-      </label>
-      <button type="button" onclick="wkRunBatch()">Run Batch</button>
-    </div>
-  </div>
-  <div id="wkBatchState" style="margin-top:8px;font-size:0.9em;opacity:0.9;"></div>
-  <pre id="wkLogs" style="box-sizing:border-box;width:100%;max-width:100%;margin-top:8px;max-height:170px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101216;padding:8px;border-radius:6px;font-size:12px;line-height:1.35;"></pre>
-</div>
 
     
 
@@ -823,99 +821,14 @@ HTML_PAGE = """<!doctype html>
   </div>
   <div id="active-styles-list" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
 </div>
-      <div style="overflow:auto;max-height:280px;">
-<div style="max-height:220px;overflow-y:auto;margin-top:6px;font-size:11px;line-height:1.25;"><table>
+      <div style="overflow-x:auto;">
+<div style="margin-top:6px;font-size:11px;line-height:1.25;"><table>
           <thead><tr><th>ID</th><th>Name</th><th>Typ</th><th>Stil</th><th>BPM</th><th>Energy</th><th>Density</th><th>Offbeat</th><th>Span</th><th>Signatur</th></tr></thead>
           <tbody id="loopsBody"></tbody>
 </table>
 
 </div>
 
-          <div class="cfg-group">
-            <div class="cfg-group-title">Worker &amp; Loop-Steuerung</div>
-            <div class="cfg-grid">
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_batch_iterations" title="Anzahl Self-Play-Iterationen pro Batch. Sinnvoll: 6–30">batch_iterations</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu batch_iterations ein/ausblenden">?</button>
-                </div>
-                <input id="cfg_batch_iterations" type="number" name="batch_iterations" min="1" max="500" />
-                <div class="cfg-help">Anzahl der Evaluationsschritte pro Worker-Batch vor dem nächsten Loop-Intervall.<span class="cfg-range">Bereich: 1–500 · Sinnvoll: 6–30</span></div>
-              </div>
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_loop_sleep_sec" title="Pause in Sekunden zwischen Loop-Durchläufen. Sinnvoll: 2–15">loop_sleep_sec</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu loop_sleep_sec ein/ausblenden">?</button>
-                </div>
-                <input id="cfg_loop_sleep_sec" type="number" name="loop_sleep_sec" min="0.5" max="300" step="0.5" />
-                <div class="cfg-help">Wartezeit in Sekunden zwischen zwei automatischen Worker-Durchläufen, um CPU/I/O zu schonen.<span class="cfg-range">Bereich: 0.5–300 · Sinnvoll: 2–15</span></div>
-              </div>
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_keep_decisions" title="Maximal behaltene Zeilen in brain_decisions. Sinnvoll: 1000–5000">keep_decisions</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu keep_decisions ein/ausblenden">?</button>
-                </div>
-                <input id="cfg_keep_decisions" type="number" name="keep_decisions" min="100" max="50000" step="100" />
-                <div class="cfg-help">Begrenzt die Tabelle brain_decisions in SQLite auf die neuesten N Einträge und bereinigt ältere.<span class="cfg-range">Bereich: 100–50000 · Sinnvoll: 1000–5000</span></div>
-              </div>
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_default_profile" title="Standard-Zielprofil für Evaluation &amp; Patterns. Sinnvoll: hypnotic oder kinetic">default_profile</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu default_profile ein/ausblenden">?</button>
-                </div>
-                <select id="cfg_default_profile" name="default_profile">
-                  <option value="hypnotic">hypnotic</option>
-                  <option value="kinetic">kinetic</option>
-                </select>
-                <div class="cfg-help">Gibt das Standard-Klang-/Scoring-Profil für Durchläufe vor (hypnotic für tiefe/flächige Patterns, kinetic für treibende).<span class="cfg-range">Werte: hypnotic | kinetic</span></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="cfg-group">
-            <div class="cfg-group-title">Modul-Quarantäne &amp; Exploration</div>
-            <div class="cfg-grid">
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_quarantine_threshold" title="Fehleranzahl bis zur Quarantäne eines Moduls. Sinnvoll: 2–5">quarantine_threshold</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu quarantine_threshold ein/ausblenden">?</button>
-                </div>
-                <input id="cfg_quarantine_threshold" type="number" name="quarantine_threshold" min="1" max="50" />
-                <div class="cfg-help">Nach wie vielen fehlgeschlagenen oder fehlerhaften Runs ein DSP-Modul vorübergehend in Quarantäne geht.<span class="cfg-range">Bereich: 1–50 · Sinnvoll: 2–5</span></div>
-              </div>
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_quarantine_cooldown_sec" title="Quarantäne-Sperrdauer in Sekunden. Sinnvoll: 300–1800">quarantine_cooldown_sec</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu quarantine_cooldown_sec ein/ausblenden">?</button>
-                </div>
-                <input id="cfg_quarantine_cooldown_sec" type="number" name="quarantine_cooldown_sec" min="10" max="7200" step="10" />
-                <div class="cfg-help">Zeit in Sekunden, bevor ein in Quarantäne geschicktes Modul erneut für Tests freigegeben wird.<span class="cfg-range">Bereich: 10–7200 · Sinnvoll: 300–1800</span></div>
-              </div>
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_exploration_weight" title="Explorationsgewicht für neue/seltenere Varianten. Sinnvoll: 0.80–2.00">exploration_weight</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu exploration_weight ein/ausblenden">?</button>
-                </div>
-                <input id="cfg_exploration_weight" type="number" name="exploration_weight" min="0" max="5" step="0.05" />
-                <div class="cfg-help">Höhere Werte fördern das Ausprobieren neuer Kombinationen; niedrigere Werte setzen stärker auf bekannte Top-Treffer.<span class="cfg-range">Bereich: 0.00–5.00 · Sinnvoll: 0.80–2.00</span></div>
-              </div>
-              <div class="cfg-field">
-                <div class="cfg-label-row">
-                  <label for="cfg_new_module_bonus" title="Bonus für noch wenig getestete DSP-Module. Sinnvoll: 1.0–4.0">new_module_bonus</label>
-                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu new_module_bonus ein/ausblenden">?</button>
-                </div>
-                <input id="cfg_new_module_bonus" type="number" name="new_module_bonus" min="0" max="10" step="0.1" />
-                <div class="cfg-help">Zusätzlicher Auswahl-Bonus für neue oder selten genutzte Module, damit sie fair evaluiert werden.<span class="cfg-range">Bereich: 0.0–10.0 · Sinnvoll: 1.0–4.0</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="cfg-actions">
-          <button class="primary" type="submit">Speichern</button>
-          <button type="button" onclick="toggleAllCfgHelp()">Alle Hilfen ein/aus</button>
-        </div>
-      
-      <div class="muted" id="cfgMsg" style="margin-top:8px;"></div>
     </section>
     </div>
 
@@ -1031,7 +944,7 @@ HTML_PAGE = """<!doctype html>
           <button type="button" onclick="refreshPlayableWavs(true)" style="padding:4px 8px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;font-size:12px;">Neu</button>
         </div>
       </div>
-      <div style="max-height:165px;overflow:auto;border:1px solid #1e293b;border-radius:6px;font-size:12px;">
+      <div style="overflow-x:auto;border:1px solid #1e293b;border-radius:6px;font-size:12px;">
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
           <thead>
             <tr>
@@ -1594,12 +1507,11 @@ async function playWavPath(wavPath, titleText = '', _retried = false) {
   const fname = String(wavPath).split('/').pop() || wavPath;
   const url = `/api/wav?path=${encodeURIComponent(wavPath)}`;
 
-  player.onerror = async () => {
+  player.onerror = () => {
     player.onerror = null;
     player.removeAttribute('src');
     player.load();
     if (lbl) lbl.textContent = `Nicht abspielbar / nicht mehr vorhanden: ${fname}`;
-    await refreshPlayableWavs(true);
   };
 
   player.src = url;
