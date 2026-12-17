@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from storage import BrainStorage
 from worker import BrainEngine
+from track_planner import plan_track
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -330,6 +331,26 @@ class BrainHub:
                         float(data.get("intensity", 0.75) or 0.75),
                     )
                     self._send_json(200, {"last_event": ev})
+                elif path == "/api/track/plan":
+                    status_code, out = plan_track(data, default_goal_profile=hub.engine.goal_profile)
+                    if status_code == 200 and out.get("status") == "ok":
+                        try:
+                            hub.storage.record_decision(
+                                ts=time.time(),
+                                goal_profile=out.get("brain_meta", {}).get("goal_profile", hub.engine.goal_profile),
+                                novelty=0.5,
+                                stability=0.7,
+                                reward=0.0,
+                                control_msg={
+                                    "source": "synapsTRACK",
+                                    "request_id": out.get("request_id"),
+                                    "seed": out.get("seed_used"),
+                                    "decision_id": out.get("brain_meta", {}).get("decision_id"),
+                                },
+                            )
+                        except Exception:
+                            pass
+                    self._send_json(status_code, out)
                 else:
                     self._send_json(404, {"error": "not found"})
 

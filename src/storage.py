@@ -8,9 +8,9 @@ from typing import Any
 
 
 class BrainStorage:
-    """Persistenter Speicher für Telemetrie, Brain-Zustände und dynamische Verdichtung."""
+    """Persistenter Speicher für Telemetrie, Brain-Zustände, WAV-Evaluationen und dynamische Verdichtung."""
 
-    def __init__(self, db_path: str, max_db_mb: int = 2048) -> None:
+    def __init__(self, db_path: str, max_db_mb: int = 65536) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.max_db_bytes = max_db_mb * 1024 * 1024
@@ -89,6 +89,51 @@ class BrainStorage:
                     avg_reward REAL NOT NULL DEFAULT 0.0,
                     bias REAL NOT NULL DEFAULT 0.0,
                     updated_ts REAL NOT NULL DEFAULT 0.0
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS wav_evaluations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts REAL NOT NULL,
+                    seed INTEGER NOT NULL DEFAULT 0,
+                    dsp_module TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL DEFAULT '',
+                    goal_profile TEXT NOT NULL DEFAULT 'balanced',
+                    bpm REAL NOT NULL DEFAULT 128.0,
+                    key_name TEXT NOT NULL DEFAULT 'F',
+                    scale_name TEXT NOT NULL DEFAULT 'minor',
+                    pattern_sig TEXT NOT NULL DEFAULT '',
+                    rms REAL NOT NULL DEFAULT 0.0,
+                    peak REAL NOT NULL DEFAULT 0.0,
+                    clipping INTEGER NOT NULL DEFAULT 0,
+                    sub_energy REAL NOT NULL DEFAULT 0.0,
+                    kick_overlap REAL NOT NULL DEFAULT 0.0,
+                    spectral_centroid REAL NOT NULL DEFAULT 0.0,
+                    onset_density REAL NOT NULL DEFAULT 0.0,
+                    reward_score REAL NOT NULL DEFAULT 0.0,
+                    kept_wav_path TEXT NOT NULL DEFAULT '',
+                    metrics_json TEXT NOT NULL DEFAULT '{}'
+                )
+                """
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_wav_eval_sig ON wav_evaluations(pattern_sig, dsp_module, goal_profile);"
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pattern_scores (
+                    pattern_sig TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT '',
+                    dsp_module TEXT NOT NULL DEFAULT '',
+                    goal_profile TEXT NOT NULL DEFAULT 'balanced',
+                    samples INTEGER NOT NULL DEFAULT 0,
+                    avg_reward REAL NOT NULL DEFAULT 0.5,
+                    best_reward REAL NOT NULL DEFAULT 0.5,
+                    weight_bias REAL NOT NULL DEFAULT 0.0,
+                    updated_ts REAL NOT NULL DEFAULT 0.0,
+                    PRIMARY KEY (pattern_sig, role, dsp_module, goal_profile)
                 )
                 """
             )
@@ -204,6 +249,163 @@ class BrainStorage:
                 rows,
             )
 
+    def record_wav_evaluation(
+        self,
+        ts: float,
+        seed: int,
+        dsp_module: str,
+        role: str,
+        goal_profile: str,
+        bpm: float,
+        key_name: str,
+        scale_name: str,
+        pattern_sig: str,
+        metrics: dict[str, Any],
+        reward_score: float,
+        kept_wav_path: str = "",
+    ) -> int:
+        """Speichert einen WAV-Render-Testlauf und aktualisiert den gleitenden Pattern-Score."""
+        rms = float(metrics.get("rms", 0.0) or 0.0)
+        peak = float(metrics.get("peak", 0.0) or 0.0)
+        clipping = 1 if metrics.get("clipping") else 0
+        sub_energy = float(metrics.get("sub_energy", 0.0) or 0.0)
+        kick_overlap = float(metrics.get("kick_overlap", 0.0) or 0.0)
+        centroid = float(metrics.get("spectral_centroid", 0.0) or 0.0)
+        onset_density = float(metrics.get("onset_density", 0.0) or 0.0)
+        reward = max(0.0, min(1.0, float(reward_score)))
+        metrics_str = json.dumps(metrics, separators=(",", ":"))
+
+        role_clean = str(role or "").strip().lower()
+        mod_clean = str(dsp_module or "").strip().lower()
+        prof_clean = str(goal_profile or "balanced").strip().lower()
+        sig_clean = str(pattern_sig or "").strip()
+
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                """
+                INSERT INTO wav_evaluations (
+                    ts, seed, dsp_module, role, goal_profile, bpm, key_name, scale_name,
+                    pattern_sig, rms, peak, clipping, sub_energy, kick_overlap,
+                    spectral_centroid, onset_density, reward_score, kept_wav_path, metrics_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    float(ts),
+                    int(seed),
+                    mod_clean,
+                    role_clean,
+                    prof_clean,
+                    float(bpm),
+                    str(key_name or "F"),
+                    str(scale_name or "minor"),
+                    sig_clean,
+                    rms,
+                    peak,
+                    clipping,
+                    sub_energy,
+                    kick_overlap,
+                    centroid,
+                    onset_density,
+                    reward,
+                    str(kept_wav_path or ""),
+                    metrics_str,
+                ),
+            )
+            eval_id = int(cur.lastrowid or 0)
+
+            if sig_clean:
+                prev = self._conn.execute(
+                    """
+                    SELECT samples, avg_reward, best_reward
+                    FROM pattern_scores
+                    WHERE pattern_sig = ? AND role = ? AND dsp_module = ? AND goal_profile = ?
+                    """,
+                    (sig_clean, role_clean, mod_clean, prof_clean),
+                ).fetchone()
+                if prev is None:
+                    new_samples = 1
+                    new_avg = reward
+                    new_best = reward
+                else:
+                    old_samples = int(prev["samples"] or 0)
+                    old_avg = float(prev["avg_reward"] if prev["avg_reward"] is not None else 0.5)
+                    old_best = float(prev["best_reward"] if prev["best_reward"] is not None else 0.5)
+                    new_samples = old_samples + 1
+                    alpha = min(0.35, 1.0 / max(1, new_samples))
+                    new_avg = round((1.0 - alpha) * old_avg + alpha * reward, 5)
+                    new_best = round(max(old_best, reward), 5)
+
+                # Gewichtungs-Bias zentriert um 0.5 (-0.25 .. +0.25)
+                bias = max(-0.25, min(0.25, round((new_avg - 0.5) * 0.5, 4)))
+                self._conn.execute(
+                    """
+                    INSERT INTO pattern_scores (
+                        pattern_sig, role, dsp_module, goal_profile,
+                        samples, avg_reward, best_reward, weight_bias, updated_ts
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(pattern_sig, role, dsp_module, goal_profile) DO UPDATE SET
+                        samples = excluded.samples,
+                        avg_reward = excluded.avg_reward,
+                        best_reward = excluded.best_reward,
+                        weight_bias = excluded.weight_bias,
+                        updated_ts = excluded.updated_ts
+                    """,
+                    (
+                        sig_clean,
+                        role_clean,
+                        mod_clean,
+                        prof_clean,
+                        new_samples,
+                        new_avg,
+                        new_best,
+                        bias,
+                        float(ts),
+                    ),
+                )
+        return eval_id
+
+    def load_pattern_scores(
+        self,
+        role: str | None = None,
+        dsp_module: str | None = None,
+        goal_profile: str | None = None,
+    ) -> dict[str, dict[str, float]]:
+        """Lädt gespeicherte Pattern-Gewichte (`pattern_sig -> Kennwerte`)."""
+        clauses: list[str] = []
+        params: list[Any] = []
+        if role:
+            clauses.append("role = ?")
+            params.append(str(role).strip().lower())
+        if dsp_module:
+            clauses.append("dsp_module = ?")
+            params.append(str(dsp_module).strip().lower())
+        if goal_profile:
+            clauses.append("goal_profile = ?")
+            params.append(str(goal_profile).strip().lower())
+
+        sql = (
+            "SELECT pattern_sig, samples, avg_reward, best_reward, weight_bias "
+            "FROM pattern_scores"
+        )
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+
+        out: dict[str, dict[str, float]] = {}
+        for r in rows:
+            sig = str(r["pattern_sig"] or "").strip()
+            if not sig:
+                continue
+            out[sig] = {
+                "samples": float(r["samples"] or 0.0),
+                "avg_reward": float(r["avg_reward"] if r["avg_reward"] is not None else 0.5),
+                "best_reward": float(r["best_reward"] if r["best_reward"] is not None else 0.5),
+                "weight_bias": max(-0.25, min(0.25, float(r["weight_bias"] or 0.0))),
+            }
+        return out
+
     def close(self) -> None:
         with self._tel_cv:
             self._tel_stop = True
@@ -312,7 +514,6 @@ class BrainStorage:
                     """
                 )
 
-
         new_bytes = self.db_path.stat().st_size if self.db_path.exists() else 0
         return {
             "action": "compact",
@@ -326,6 +527,8 @@ class BrainStorage:
             t_cnt = self._conn.execute("SELECT COUNT(*) FROM telemetry_log").fetchone()[0]
             r_cnt = self._conn.execute("SELECT COUNT(*) FROM telemetry_rollups").fetchone()[0]
             d_cnt = self._conn.execute("SELECT COUNT(*) FROM brain_decisions").fetchone()[0]
+            w_cnt = self._conn.execute("SELECT COUNT(*) FROM wav_evaluations").fetchone()[0]
+            p_cnt = self._conn.execute("SELECT COUNT(*) FROM pattern_scores").fetchone()[0]
         db_bytes = self.db_path.stat().st_size if self.db_path.exists() else 0
         return {
             "db_path": str(self.db_path),
@@ -334,6 +537,8 @@ class BrainStorage:
             "telemetry_rows": t_cnt,
             "rollup_rows": r_cnt,
             "decision_rows": d_cnt,
+            "wav_evaluation_rows": w_cnt,
+            "pattern_score_rows": p_cnt,
         }
 
     def close(self) -> None:
