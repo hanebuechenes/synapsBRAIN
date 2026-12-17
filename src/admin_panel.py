@@ -119,7 +119,9 @@ class BrainAdminBackend:
                 tables = self._table_names(conn)
                 if "wav_evaluations" in tables:
                     wav_eval_count = int(conn.execute("SELECT COUNT(*) FROM wav_evaluations").fetchone()[0])
-                if "pattern_evaluations" in tables:
+                if "pattern_scores" in tables:
+                    pat_eval_count = int(conn.execute("SELECT COUNT(*) FROM pattern_scores").fetchone()[0])
+                elif "pattern_evaluations" in tables:
                     pat_eval_count = int(conn.execute("SELECT COUNT(*) FROM pattern_evaluations").fetchone()[0])
 
         return {
