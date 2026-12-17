@@ -52,6 +52,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "loop_sleep_sec": 2.0,
     "keep_decisions": 2500,
     "default_profile": "hypnotic",
+    "seed_mode": "random",
+    "selection_mode": "diverse",
 }
 
 
@@ -100,6 +102,10 @@ class BrainAdminBackend:
         merged["new_module_bonus"] = max(0.0, float(merged["new_module_bonus"]))
         merged["batch_iterations"] = max(1, int(merged["batch_iterations"]))
         merged["default_profile"] = str(merged["default_profile"] or "hypnotic").strip()
+        if str(merged.get("seed_mode", "")) not in {"random", "salt_step", "seq"}:
+            merged["seed_mode"] = "random"
+        if str(merged.get("selection_mode", "")) not in {"diverse", "random", "top_reward"}:
+            merged["selection_mode"] = "diverse"
         if "active_styles" in updates and isinstance(updates["active_styles"], list):
             merged["active_styles"] = [s for s in (_normalize_style_name(x) for x in updates["active_styles"]) if s]
 
@@ -140,7 +146,10 @@ class BrainAdminBackend:
                             _kept_map[_rp] = _w
                     except Exception:
                         continue
-        kept_wavs = sorted(_kept_map.values(), key=lambda x: x.stat().st_mtime) if _kept_map else []
+        kept_wavs = sorted(
+    [p for p in _kept_map.values() if p.exists()],
+    key=lambda x: (x.stat().st_mtime if x.exists() else 0.0),
+) if _kept_map else []
 
         wav_eval_count = 0
         pat_eval_count = 0
@@ -198,29 +207,60 @@ class BrainAdminBackend:
         self.registry._conn.commit()
         return {"released": "all"}
 
+    def set_module_roles(self, module_name: str, roles: list[str]) -> dict[str, Any]:
+        mod = str(module_name or "").strip()
+        if not mod:
+            raise ValueError("module_name fehlt")
+        cleaned: list[str] = []
+        for item in roles:
+            r = str(item or "").strip().lower()
+            if r and r not in cleaned:
+                cleaned.append(r)
+        now = time.time()
+        cur = self.registry._conn.cursor()
+        row = cur.execute(
+            "SELECT module_name FROM dsp_module_registry WHERE LOWER(module_name) = LOWER(?)",
+            (mod,),
+        ).fetchone()
+        if not row:
+            raise KeyError(f"Unbekanntes Modul: {mod}")
+        canonical_name = str(row["module_name"])
+        cur.execute(
+            """
+            UPDATE dsp_module_registry
+            SET roles_json = ?, updated_at = ?
+            WHERE module_name = ?
+            """,
+            (json.dumps(cleaned), now, canonical_name),
+        )
+        self.registry._conn.commit()
+        return {"module_name": canonical_name, "roles": cleaned}
+
     def list_playable_wavs(self, limit: int = 30) -> list[dict[str, Any]]:
         allowed_roots = [
             self.keep_dir.resolve(),
             (self.db_path.parent / "eval_wavs").resolve(),
             self.db_path.parent.resolve(),
         ]
-        found: list[Path] = []
+        candidates: list[tuple[float, Path]] = []
         seen: set[Path] = set()
         for root in allowed_roots:
             if not root.exists():
                 continue
             try:
-                for p in sorted(root.rglob("*.wav"), key=lambda x: x.stat().st_mtime, reverse=True):
-                    rp = p.resolve()
-                    if rp not in seen and rp.is_file():
-                        seen.add(rp)
-                        found.append(rp)
-                        if len(found) >= limit:
-                            break
+                for cand in root.rglob("*.wav"):
+                    rp = cand.resolve()
+                    if rp in seen or not rp.is_file():
+                        continue
+                    seen.add(rp)
+                    try:
+                        candidates.append((rp.stat().st_mtime, rp))
+                    except Exception:
+                        continue
             except Exception:
                 continue
-            if len(found) >= limit:
-                break
+        candidates.sort(key=lambda t: t[0], reverse=True)
+        found: list[Path] = [rp for _, rp in candidates[:limit]]
 
         items: list[dict[str, Any]] = []
         for p in found[:limit]:
@@ -300,7 +340,54 @@ class BrainAdminBackend:
                                 return found
                     except Exception:
                         continue
+
+            role = parts[1].lower() if len(parts) >= 2 else ""
+            if role and self.keep_dir.exists():
+                try:
+                    for rw in sorted(
+                        self.keep_dir.glob(f"top_{role}_*.wav"),
+                        key=lambda x: x.stat().st_mtime,
+                        reverse=True,
+                    ):
+                        found = _within_allowed(rw)
+                        if found:
+                            return found
+                except Exception:
+                    pass
+
+            if self.keep_dir.exists():
+                try:
+                    for lw in sorted(
+                        self.keep_dir.glob("*.wav"),
+                        key=lambda x: x.stat().st_mtime,
+                        reverse=True,
+                    ):
+                        found = _within_allowed(lw)
+                        if found:
+                            return found
+                except Exception:
+                    pass
         return None
+
+    def list_generator_plugins(self) -> list[dict[str, Any]]:
+        try:
+            from src.loop_analyzer import discover_generator_plugins
+        except ImportError:
+            from loop_analyzer import discover_generator_plugins
+        out: list[dict[str, Any]] = []
+        for p in discover_generator_plugins():
+            out.append({k: v for k, v in p.items() if k != "callable"})
+        return out
+
+    def set_generator_plugins_config(self, body: dict[str, Any]) -> list[dict[str, Any]]:
+        enabled_ids = body.get("enabled_plugin_ids")
+        all_plugins = self.list_generator_plugins()
+        all_ids = {str(p["id"]) for p in all_plugins}
+        if isinstance(enabled_ids, list):
+            keep = {str(x) for x in enabled_ids if str(x) in all_ids}
+            self.config["disabled_generator_plugins"] = sorted(all_ids - keep)
+            self.save_config(self.config)
+        return self.list_generator_plugins()
 
     def get_loop_generators(self) -> dict[str, Any]:
         default_roles = [
@@ -338,7 +425,11 @@ class BrainAdminBackend:
                 "enabled": role in enabled_set,
                 "loop_type_count": counts_by_role.get(ltype, 0),
             })
-        return {"modules": modules, "enabled_roles": sorted(enabled_set)}
+        return {
+            "modules": modules,
+            "enabled_roles": sorted(enabled_set),
+            "plugins": self.list_generator_plugins(),
+        }
 
     def set_loop_generators_config(self, body: dict[str, Any]) -> dict[str, Any]:
         roles = body.get("enabled_roles")
@@ -349,6 +440,64 @@ class BrainAdminBackend:
         self.config["enabled_loop_roles"] = cleaned
         self.save_config(self.config)
         return self.get_loop_generators()
+
+    def list_scenarios(self) -> list[dict[str, Any]]:
+        if not self.db_path.exists():
+            return []
+        with self._connect_ro() as conn:
+            if "self_play_scenarios" not in self._table_names(conn):
+                return []
+            rows = conn.execute(
+                """
+                SELECT id, task, role, base_key, base_scale, profile, base_bpm, enabled, sort_order
+                FROM self_play_scenarios
+                ORDER BY sort_order ASC, id ASC
+                """
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def save_scenarios(self, scenarios: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
+        try:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS self_play_scenarios (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    base_key TEXT NOT NULL DEFAULT 'F',
+                    base_scale TEXT NOT NULL DEFAULT 'minor',
+                    profile TEXT NOT NULL DEFAULT 'hypnotic',
+                    base_bpm REAL NOT NULL DEFAULT 128.0,
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    sort_order INTEGER NOT NULL DEFAULT 0
+                );
+            """)
+            conn.execute("DELETE FROM self_play_scenarios;")
+            for idx, item in enumerate(scenarios, start=1):
+                if not isinstance(item, dict):
+                    continue
+                task = str(item.get("task") or "").strip()
+                role = str(item.get("role") or "").strip()
+                if not task or not role:
+                    continue
+                base_key = str(item.get("base_key") or "F").strip()
+                base_scale = str(item.get("base_scale") or "minor").strip()
+                profile = str(item.get("profile") or "hypnotic").strip()
+                base_bpm = float(item.get("base_bpm") if item.get("base_bpm") is not None else 128.0)
+                enabled = 1 if bool(item.get("enabled", True)) else 0
+                sort_order = int(item.get("sort_order") if item.get("sort_order") is not None else idx)
+                conn.execute(
+                    """
+                    INSERT INTO self_play_scenarios
+                        (task, role, base_key, base_scale, profile, base_bpm, enabled, sort_order)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (task, role, base_key, base_scale, profile, base_bpm, enabled, sort_order),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+        return self.list_scenarios()
 
     def get_top_hits(self, limit: int = 25, role: str = "", min_reward: float = -1e9) -> list[dict[str, Any]]:
         if not self.db_path.exists():
@@ -890,6 +1039,32 @@ HTML_PAGE = """<!doctype html>
                 <div class="cfg-help">Steuert, ob keep_top insgesamt über alle Rollen gilt oder getrennt pro Rolle (bass, dub_chord, melody, perc).<span class="cfg-range">Werte: 0 (gesamt) oder 1 (pro Rolle)</span></div>
               </div>
             </div>
+            <div class="cfg-grid" style="margin-top:10px;">
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_seed_mode" title="Wie Seeds pro Iteration erzeugt werden">seed_mode</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu seed_mode ein/ausblenden">?</button>
+                </div>
+                <select id="cfg_seed_mode" name="seed_mode">
+                  <option value="random">random (jedes Mal neu)</option>
+                  <option value="salt_step">salt_step (Zeit-Salt + Schritt)</option>
+                  <option value="seq">seq (fest ab base_seed)</option>
+                </select>
+                <div class="cfg-help">Steuert die Seed-Erzeugung pro Schritt: random erzeugt frische Zufalls-Seeds, salt_step variiert per Zeit-Offset, seq läuft sequenziell.<span class="cfg-range">Werte: random, salt_step, seq</span></div>
+              </div>
+              <div class="cfg-field">
+                <div class="cfg-label-row">
+                  <label for="cfg_selection_mode" title="Wie WAVs für top_wavs ausgewählt werden">selection_mode</label>
+                  <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe zu selection_mode ein/ausblenden">?</button>
+                </div>
+                <select id="cfg_selection_mode" name="selection_mode">
+                  <option value="diverse">diverse (bunter Mix)</option>
+                  <option value="random">random (zufällig über Schwelle)</option>
+                  <option value="top_reward">top_reward (nur höchster Score)</option>
+                </select>
+                <div class="cfg-help">Steuert die Auswahl für data/top_wavs: diverse mischt Rollen und Varianten, random wählt zufällig, top_reward sortiert strikt nach Reward.<span class="cfg-range">Werte: diverse, random, top_reward</span></div>
+              </div>
+            </div>
           </div>
 
           
@@ -963,40 +1138,55 @@ HTML_PAGE = """<!doctype html>
     </section>
 </div>
 <div id="view-modules" class="subview">
-<section class="card" id="wavBrowserCard" style="margin-bottom:10px;padding:8px 10px;">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;min-width:260px;">
+<section class="card" id="wavBrowserCard" style="margin-bottom:10px;padding:10px 12px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1;min-width:280px;">
           <h3 style="margin:0;font-size:14px;white-space:nowrap;">WAV-Player &amp; Browser</h3>
-          <span id="nowPlayingLabel" style="font-size:12px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">Keine WAV ausgewählt</span>
-          <audio id="adminAudioPlayer" controls preload="none" style="height:30px;flex:1;min-width:180px;max-width:320px;"></audio>
-          <button id="wavStopBtn" type="button" onclick="stopWavPlayback()" style="padding:4px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;">Stop</button>
-          
+          <span id="wavCountBadge" class="pill" style="font-size:11px;">0 WAVs</span>
+          <button id="wavPrevBtn" type="button" onclick="playAdjacentWav(-1)" title="Vorherige WAV" style="padding:3px 8px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:12px;">⏮ Prev</button>
+          <button id="wavNextBtn" type="button" onclick="playAdjacentWav(1)" title="Nächste WAV" style="padding:3px 8px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:12px;">Next ⏭</button>
+          <button id="wavLoopBtn" type="button" onclick="toggleWavLoop()" title="Loop umschalten" style="padding:3px 8px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#cbd5e1;cursor:pointer;font-size:12px;">Loop: Aus</button>
+          <button id="wavStopBtn" type="button" onclick="stopWavPlayback()" style="padding:3px 9px;border-radius:4px;border:1px solid #64748b;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:12px;">Stop</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <input id="wavFilterInput" type="text" placeholder="Filter (kick, bass, top_)" oninput="renderWavBrowser()" style="padding:4px 7px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#f8fafc;width:155px;font-size:12px;" />
+          <input id="wavFilterInput" type="text" placeholder="Suche: kick, bass, top_, r0.8..." oninput="renderWavBrowser()" style="padding:4px 8px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#f8fafc;width:185px;font-size:12px;" />
           <select id="wavSortSelect" onchange="renderWavBrowser()" style="padding:4px 7px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12px;">
-            <option value="newest">Neueste</option>
+            <option value="newest">Neueste zuerst</option>
+            <option value="reward_desc">Reward ↓</option>
+            <option value="size_desc">Größe ↓</option>
             <option value="name_asc">Name A-Z</option>
             <option value="name_desc">Name Z-A</option>
-            <option value="size_desc">Größe ↓</option>
-            <option value="reward_desc">Reward ↓</option>
           </select>
-          <button type="button" onclick="refreshPlayableWavs(true)" style="padding:4px 8px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;font-size:12px;">Neu</button>
+          <button type="button" onclick="refreshPlayableWavs(true)" style="padding:4px 9px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;font-size:12px;">Aktualisieren</button>
         </div>
       </div>
-      <div style="overflow-x:auto;border:1px solid #1e293b;border-radius:6px;font-size:12px;">
+      <div id="synapsCustomPlayer" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 10px;margin-bottom:8px;background:#09101d;border:1px solid #1e293b;border-radius:6px;">
+        <button id="spPlayBtn" type="button" onclick="spTogglePlay()" style="padding:4px 11px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;font-size:12px;font-weight:600;">Play</button>
+        <button id="spStopBtn" type="button" onclick="spStop()" style="padding:4px 9px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;cursor:pointer;font-size:12px;">Stop</button>
+        <span id="nowPlayingLabel" style="font-size:12px;color:#e2e8f0;font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px;">Keine WAV ausgewählt</span>
+        <div id="spSeekBar" onclick="spSeekClick(event)" style="position:relative;flex:1;min-width:140px;height:12px;background:#1e293b;border-radius:999px;cursor:pointer;overflow:hidden;border:1px solid #334155;">
+          <div id="spSeekFill" style="width:0%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8);transition:width 60ms linear;"></div>
+        </div>
+        <span id="spTimeLabel" style="font-size:11px;color:#94a3b8;font-family:monospace;white-space:nowrap;">00:00 / 00:00</span>
+        <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:#94a3b8;white-space:nowrap;">
+          Vol
+          <input id="spVolSlider" type="range" min="0" max="1" step="0.02" value="0.85" oninput="spSetVol(this.value)" style="width:68px;cursor:pointer;" />
+        </label>
+      </div>
+      <div style="overflow-x:auto;max-height:320px;overflow-y:auto;border:1px solid #1e293b;border-radius:6px;font-size:12px;">
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
           <thead>
-            <tr>
-              <th style="text-align:left;padding:4px 8px;">Play</th>
-              <th style="text-align:left;padding:4px 8px;">Datei</th>
-              <th style="text-align:left;padding:4px 8px;">Rolle</th>
-              <th style="text-align:right;padding:4px 8px;">Größe</th>
-              <th style="text-align:left;padding:4px 8px;">Pfad</th>
+            <tr style="position:sticky;top:0;background:#0f172a;z-index:1;">
+              <th style="text-align:left;padding:5px 8px;">Aktion</th>
+              <th style="text-align:left;padding:5px 8px;">Datei</th>
+              <th style="text-align:left;padding:5px 8px;">Rolle</th>
+              <th style="text-align:right;padding:5px 8px;">Reward</th>
+              <th style="text-align:right;padding:5px 8px;">Größe</th>
+              <th style="text-align:left;padding:5px 8px;">Ordner / Pfad</th>
             </tr>
           </thead>
           <tbody id="wavBrowserBody"></tbody>
-        </table></div>
+        </table>
       </div>
     </section>
 
@@ -1144,7 +1334,7 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
       <h3>Entdeckte .so-Module (dsp_module_registry)</span><button id="toggleSoModulesBtn" type="button" onclick="event.stopPropagation();toggleSoModules()" style="padding:3px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:12px;">Aufklappen</button></h3>
 <div id="soModulesBody" style="display:none;margin-top:10px;">
 <table>
-        <thead><tr><th>Modul</th><th>Runs</th><th>OK / Fail</th><th>Avg R</th><th>Best R</th><th>Status</th><th>Aktion</th></tr></thead>
+        <thead><tr><th>Modul</th><th>Rollen</th><th>Runs</th><th>OK / Fail</th><th>Avg R</th><th>Best R</th><th>Status</th><th>Aktion</th></tr></thead>
         <tbody id="modulesBody"></tbody>
       </table>
 </div>
@@ -1219,6 +1409,11 @@ function switchTab(tabName) {
         secPattern.style.display = target === 'loops' ? 'block' : 'none';
         if (secPattern.parentElement !== vLoops) vLoops.appendChild(secPattern);
       }
+      const genCard = document.getElementById('synaps-generator-plugins-card');
+      if (genCard && vLoops) {
+        if (genCard.parentElement !== vLoops) vLoops.appendChild(genCard);
+        genCard.style.display = target === 'loops' ? 'block' : 'none';
+      }
       if (secTopHits && vModules) {
         secTopHits.style.display = target === 'modules' ? 'block' : 'none';
         if (secTopHits.parentElement !== vModules) vModules.appendChild(secTopHits);
@@ -1234,9 +1429,6 @@ function switchTab(tabName) {
       if (secWorker && vConfig) {
         secWorker.style.display = target === 'config' ? 'block' : 'none';
         if (secWorker.parentElement !== vConfig) vConfig.appendChild(secWorker);
-      }
-          dest.appendChild(secWorker);
-        }
       }
       if ((target === 'overview' || target === 'config') && typeof refreshWorkerUI === 'function') refreshWorkerUI();
       try { localStorage.setItem('synapsbrain_active_tab', target); } catch (_) {}
@@ -1322,8 +1514,13 @@ function switchTab(tabName) {
           modsEl.innerHTML = (st.modules || []).map(m => {
             const isQ = Number(m.quarantined) === 1;
             const badge = isQ ? '<span class="pill q-bad">QUARANTÄNE</span>' : '<span class="pill q-ok">AKTIV</span>';
-            const btn = isQ ? `<button onclick="releaseQuarantine('${m.module_name}')">Lösen</button>` : '-';
-            return `<tr><td><strong>${m.module_name}</strong></td><td>${m.runs}</td><td>${m.successes} / ${m.failures}</td><td>${Number(m.avg_reward).toFixed(3)}</td><td>${Number(m.best_reward).toFixed(3)}</td><td>${badge}</td><td>${btn}</td></tr>`;
+            const relBtn = isQ ? `<button onclick="releaseQuarantine('${m.module_name}')">Lösen</button>` : '';
+            const rolesList = Array.isArray(m.roles) ? m.roles.join(', ') : '';
+            const safeMod = String(m.module_name).replace(/'/g, "\\'");
+            const safeId = encodeURIComponent(String(m.module_name));
+            const roleEditor = `<div style="display:flex;gap:6px;align-items:center;"><input id="roles-input-${safeId}" type="text" value="${rolesList.replace(/"/g, '&quot;')}" placeholder="kick, bass, melody..." style="min-width:140px;padding:3px 6px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:12px;" /><button type="button" onclick="saveModuleRoles('${safeMod}', '${safeId}')" style="padding:3px 8px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:12px;">Speichern</button><span id="roles-status-${safeId}" style="font-size:11px;color:#94a3b8;"></span></div>`;
+            const actCell = relBtn || '-';
+            return `<tr><td><strong>${m.module_name}</strong></td><td>${roleEditor}</td><td>${m.runs}</td><td>${m.successes} / ${m.failures}</td><td>${Number(m.avg_reward).toFixed(3)}</td><td>${Number(m.best_reward).toFixed(3)}</td><td>${badge}</td><td>${actCell}</td></tr>`;
           }).join('');
         }
 
@@ -1351,6 +1548,8 @@ function switchTab(tabName) {
         loop_sleep_sec: Number(form.loop_sleep_sec.value),
         keep_decisions: Number(form.keep_decisions.value),
         default_profile: form.default_profile.value,
+        seed_mode: form.seed_mode.value,
+        selection_mode: form.selection_mode.value,
         quarantine_threshold: Number(form.quarantine_threshold.value),
         quarantine_cooldown_sec: Number(form.quarantine_cooldown_sec.value),
         exploration_weight: Number(form.exploration_weight.value),
@@ -1422,8 +1621,133 @@ function switchTab(tabName) {
       refreshAll();
     }
 
+    async function saveModuleRoles(modName, safeId) {
+      const inp = document.getElementById('roles-input-' + safeId);
+      const stEl = document.getElementById('roles-status-' + safeId);
+      if (!inp) return;
+      const roles = inp.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      try {
+        if (stEl) stEl.textContent = '...';
+        await api('/api/modules/roles', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ module_name: modName, roles }),
+        });
+        if (stEl) { stEl.textContent = 'OK'; stEl.style.color = '#4ade80'; }
+        await refreshAll();
+      } catch (err) {
+        if (stEl) { stEl.textContent = 'Fehler'; stEl.style.color = '#f87171'; }
+        console.error('saveModuleRoles error:', err);
+      }
+    }
+
     const savedTab = (() => { try { return localStorage.getItem('synapsbrain_active_tab') || 'overview'; } catch (_) { return 'overview'; } })();
     switchTab(savedTab);
+    function isLoopsTabActive() {
+      const vLoops = document.getElementById('view-loops');
+      if (vLoops) {
+        return vLoops.classList.contains('active') || vLoops.style.display === 'block';
+      }
+      const activeBtn = document.querySelector('.tab-btn.active');
+      if (activeBtn) return activeBtn.dataset.tab === 'loops';
+      return false;
+    }
+
+    function ensureGeneratorPluginsCard() {
+      const vLoops = document.getElementById('view-loops');
+      let card = document.getElementById('synaps-generator-plugins-card');
+      if (!card) {
+        card = document.createElement('section');
+        card.id = 'synaps-generator-plugins-card';
+        card.style.cssText = 'margin:16px 0;padding:14px 16px;border:1px solid rgba(148,163,184,0.28);border-radius:10px;background:rgba(15,23,42,0.72);display:none;';
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+            <div>
+              <strong style="font-size:15px;">Generator-Plugins (/opt/synapsBrain/generator_plugins)</strong>
+              <div style="font-size:12px;opacity:0.8;">Aktive Generator-Scripts für Kick, Bass, Melody, Dub Chord, Perc und Hi-Hat</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="synaps-plugin-status" style="font-size:12px;opacity:0.85;"></span>
+              <button type="button" onclick="refreshGeneratorPlugins()" style="padding:5px 10px;cursor:pointer;">Neu laden</button>
+              <button type="button" onclick="saveGeneratorPlugins()" style="padding:5px 12px;cursor:pointer;font-weight:600;">Plugins speichern</button>
+            </div>
+          </div>
+          <div id="synaps-generator-plugins-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;"></div>
+        `;
+      }
+      if (vLoops && card.parentElement !== vLoops) {
+        vLoops.appendChild(card);
+      }
+      card.style.display = isLoopsTabActive() ? 'block' : 'none';
+      return card;
+    }
+
+    async function refreshGeneratorPlugins() {
+      const card = ensureGeneratorPluginsCard();
+      if (!isLoopsTabActive()) {
+        if (card) card.style.display = 'none';
+        return;
+      }
+      if (card) card.style.display = 'block';
+      const box = document.getElementById('synaps-generator-plugins-list');
+      const st = document.getElementById('synaps-plugin-status');
+      if (!box) return;
+      try {
+        const data = await api('/api/generator-plugins');
+        const list = Array.isArray(data && data.plugins) ? data.plugins : [];
+        if (!list.length) {
+          box.innerHTML = '<div style="font-size:12px;opacity:0.75;">Keine Generator-Plugins gefunden.</div>';
+          return;
+        }
+        box.innerHTML = list.map(p => {
+          const pid = String(p.id || p.file || '');
+          const checked = p.enabled ? 'checked' : '';
+          const roles = Array.isArray(p.roles) ? p.roles.join(', ') : '';
+          return `
+            <label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(30,41,59,0.55);cursor:pointer;">
+              <input type="checkbox" class="synaps-plugin-cb" data-plugin-id="${pid}" ${checked} style="margin-top:3px;" />
+              <div style="font-size:12px;line-height:1.35;">
+                <div><strong>${p.name || pid}</strong> <span style="opacity:0.7;">(${p.file || pid})</span></div>
+                <div style="opacity:0.85;">Rollen: <code>${roles || 'alle'}</code></div>
+                <div style="opacity:0.75;margin-top:2px;">${p.description || ''}</div>
+              </div>
+            </label>
+          `;
+        }).join('');
+        if (st) st.textContent = list.filter(x => x.enabled).length + '/' + list.length + ' aktiv';
+      } catch (err) {
+        if (st) st.textContent = 'Fehler beim Laden';
+        console.error('refreshGeneratorPlugins error:', err);
+      }
+    }
+
+    async function saveGeneratorPlugins() {
+      const st = document.getElementById('synaps-plugin-status');
+      const ids = Array.from(document.querySelectorAll('.synaps-plugin-cb'))
+        .filter(el => el.checked)
+        .map(el => el.getAttribute('data-plugin-id'))
+        .filter(Boolean);
+      try {
+        if (st) st.textContent = 'Speichere...';
+        await api('/api/generator-plugins', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ enabled_plugin_ids: ids }),
+        });
+        await refreshGeneratorPlugins();
+        if (st) st.textContent = 'Gespeichert';
+      } catch (err) {
+        if (st) st.textContent = 'Fehler beim Speichern';
+        console.error('saveGeneratorPlugins error:', err);
+      }
+    }
+
+    const _origRefreshAll = refreshAll;
+    refreshAll = async function() {
+      await _origRefreshAll();
+      await refreshGeneratorPlugins();
+    };
+
     refreshAll();
     setInterval(refreshAll, 5000);
   </script>
@@ -1527,7 +1851,7 @@ function _detectWavRole(name) {
 }
 
 function _extractWavReward(name) {
-  const m = String(name || '').match(/_r([0-9]+(?:\.[0-9]+)?)/i);
+  const m = String(name || '').match(/_r([0-9]+(?:\\\\.[0-9]+)?)/i);
   return m ? parseFloat(m[1]) : -1;
 }
 
@@ -1539,69 +1863,239 @@ function playWavFromSelect(wavPath) {
   playWavPath(wavPath, txt);
 }
 
-async function playWavPath(wavPath, titleText = '', _retried = false) {
-  const player = document.getElementById('adminAudioPlayer');
-  const lbl = document.getElementById('nowPlayingLabel');
-  if (!player || !wavPath) return;
-  const fname = String(wavPath).split('/').pop() || wavPath;
-  const url = `/api/wav?path=${encodeURIComponent(wavPath)}`;
+let _activeWavPath = '';
+let _renderedWavList = [];
+let _wavLoopEnabled = false;
 
-  player.onerror = async () => {
-    player.onerror = null;
-    if (!_retried) {
-      try {
-        const res = await fetch('/api/wavs?limit=50', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data.wavs) ? data.wavs : [];
-          const baseParts = fname.replace(/\.wav$/i, '').split('_');
-          const prefix3 = baseParts.slice(0, 3).join('_').toLowerCase();
-          const role = _detectWavRole(fname);
-          const candidate =
-            (prefix3 ? list.find(w => String(w.name || '').toLowerCase().startsWith(prefix3 + '_')) : null) ||
-            (role !== '-' ? list.find(w => _detectWavRole(w.name) === role) : null) ||
-            list[0];
-          if (candidate && candidate.path && candidate.path !== wavPath) {
-            await playWavPath(candidate.path, candidate.name || titleText, true);
-            return;
-          }
-        }
-      } catch (_) {}
-    }
-    player.removeAttribute('src');
-    player.load();
-    if (lbl) lbl.textContent = `Nicht abspielbar / nicht mehr vorhanden: ${fname}`;
-  };
-
-  player.src = url;
-  if (lbl) lbl.textContent = titleText || fname;
-  player.play().catch(() => {});
-}
-
-function renderWavBrowser() {
-  const tbody = document.getElementById('wavBrowserBody');
-  if (!tbody) return;
+function _getFilteredSortedWavs() {
   const q = (document.getElementById('wavFilterInput')?.value || '').trim().toLowerCase();
   const sortMode = document.getElementById('wavSortSelect')?.value || 'newest';
-
-  let rows = _cachedWavs.filter(w => {
+  const rows = _cachedWavs.filter(w => {
     if (!q) return true;
     const role = _detectWavRole(w.name);
+    const rew = _extractWavReward(w.name);
+    const rewStr = rew >= 0 ? rew.toFixed(3) : '';
     return String(w.name || '').toLowerCase().includes(q)
       || String(w.path || '').toLowerCase().includes(q)
-      || role.includes(q);
+      || role.includes(q)
+      || rewStr.includes(q);
   });
-
-  rows = rows.slice().sort((a, b) => {
+  return rows.slice().sort((a, b) => {
     if (sortMode === 'name_asc') return String(a.name || '').localeCompare(String(b.name || ''));
     if (sortMode === 'name_desc') return String(b.name || '').localeCompare(String(a.name || ''));
     if (sortMode === 'size_desc') return Number(b.size_kb || 0) - Number(a.size_kb || 0);
     if (sortMode === 'reward_desc') return _extractWavReward(b.name) - _extractWavReward(a.name);
     return Number(b.mtime || 0) - Number(a.mtime || 0);
   });
+}
+
+let _spCtx = null;
+let _spGain = null;
+let _spSrcNode = null;
+let _spBuffer = null;
+let _spPlaying = false;
+let _spStartCtxTime = 0;
+let _spOffsetSec = 0;
+let _spDurationSec = 0;
+let _spRafId = null;
+
+function _spFmtTime(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(s / 60);
+  const r = Math.floor(s % 60);
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function _spEnsureCtx() {
+  if (!_spCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    _spCtx = new Ctx();
+    _spGain = _spCtx.createGain();
+    const volEl = document.getElementById('spVolSlider');
+    _spGain.gain.value = volEl ? Number(volEl.value || 0.85) : 0.85;
+    _spGain.connect(_spCtx.destination);
+  }
+  if (_spCtx.state === 'suspended') {
+    _spCtx.resume().catch(() => {});
+  }
+}
+
+function _spCurrentPos() {
+  if (!_spBuffer) return 0;
+  if (!_spPlaying || !_spCtx) return Math.min(_spOffsetSec, _spDurationSec);
+  const elapsed = Math.max(0, _spCtx.currentTime - _spStartCtxTime);
+  if (_wavLoopEnabled && _spDurationSec > 0) {
+    return (_spOffsetSec + elapsed) % _spDurationSec;
+  }
+  return Math.min(_spDurationSec, _spOffsetSec + elapsed);
+}
+
+function _spUpdateUi() {
+  const pos = _spCurrentPos();
+  const dur = _spDurationSec || 0;
+  const pct = dur > 0 ? Math.min(100, Math.max(0, (pos / dur) * 100)) : 0;
+  const fill = document.getElementById('spSeekFill');
+  const tLbl = document.getElementById('spTimeLabel');
+  const pBtn = document.getElementById('spPlayBtn');
+  if (fill) fill.style.width = `${pct.toFixed(2)}%`;
+  if (tLbl) tLbl.textContent = `${_spFmtTime(pos)} / ${_spFmtTime(dur)}`;
+  if (pBtn) pBtn.textContent = _spPlaying ? 'Pause' : 'Play';
+}
+
+function _spTick() {
+  if (!_spPlaying) return;
+  const pos = _spCurrentPos();
+  if (!_wavLoopEnabled && _spDurationSec > 0 && pos >= _spDurationSec - 0.015) {
+    _spStopNodeOnly();
+    _spPlaying = false;
+    _spOffsetSec = 0;
+    _spUpdateUi();
+    playAdjacentWav(1);
+    return;
+  }
+  _spUpdateUi();
+  _spRafId = requestAnimationFrame(_spTick);
+}
+
+function _spStopNodeOnly() {
+  if (_spRafId) {
+    cancelAnimationFrame(_spRafId);
+    _spRafId = null;
+  }
+  if (_spSrcNode) {
+    try { _spSrcNode.onended = null; } catch (_) {}
+    try { _spSrcNode.stop(); } catch (_) {}
+    try { _spSrcNode.disconnect(); } catch (_) {}
+    _spSrcNode = null;
+  }
+}
+
+function _spStartAt(offsetSec) {
+  if (!_spBuffer) return;
+  _spEnsureCtx();
+  _spStopNodeOnly();
+  const safeOff = Math.max(0, Math.min(offsetSec || 0, Math.max(0, (_spBuffer.duration || 0) - 0.02)));
+  const srcNode = _spCtx.createBufferSource();
+  srcNode.buffer = _spBuffer;
+  srcNode.loop = Boolean(_wavLoopEnabled);
+  srcNode.connect(_spGain);
+  srcNode.start(0, safeOff);
+  _spSrcNode = srcNode;
+  _spOffsetSec = safeOff;
+  _spStartCtxTime = _spCtx.currentTime;
+  _spPlaying = true;
+  _spUpdateUi();
+  _spRafId = requestAnimationFrame(_spTick);
+}
+
+function spTogglePlay() {
+  if (_spPlaying) {
+    _spOffsetSec = _spCurrentPos();
+    _spStopNodeOnly();
+    _spPlaying = false;
+    _spUpdateUi();
+    return;
+  }
+  if (_spBuffer) {
+    _spStartAt(_spOffsetSec);
+    return;
+  }
+  const list = _renderedWavList.length ? _renderedWavList : _getFilteredSortedWavs();
+  if (list.length && list[0].path) {
+    playWavPath(list[0].path, list[0].name || '');
+  }
+}
+
+function spStop() {
+  _spStopNodeOnly();
+  _spPlaying = false;
+  _spOffsetSec = 0;
+  _spUpdateUi();
+}
+
+function spSeekClick(ev) {
+  if (!_spBuffer || !_spDurationSec) return;
+  const bar = document.getElementById('spSeekBar');
+  if (!bar) return;
+  const rect = bar.getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+  const targetSec = ratio * _spDurationSec;
+  if (_spPlaying) {
+    _spStartAt(targetSec);
+  } else {
+    _spOffsetSec = targetSec;
+    _spUpdateUi();
+  }
+}
+
+function spSetVol(val) {
+  const v = Math.min(1, Math.max(0, Number(val)));
+  if (_spGain && _spCtx) {
+    _spGain.gain.setValueAtTime(v, _spCtx.currentTime);
+  }
+}
+
+function toggleWavLoop() {
+  _wavLoopEnabled = !_wavLoopEnabled;
+  if (_spSrcNode) {
+    _spSrcNode.loop = Boolean(_wavLoopEnabled);
+  }
+  const btn = document.getElementById('wavLoopBtn');
+  if (btn) {
+    btn.textContent = _wavLoopEnabled ? 'Loop: An' : 'Loop: Aus';
+    btn.style.borderColor = _wavLoopEnabled ? '#38bdf8' : '#475569';
+    btn.style.background = _wavLoopEnabled ? '#0369a1' : '#0f172a';
+  }
+}
+
+function playAdjacentWav(delta) {
+  const list = _renderedWavList.length ? _renderedWavList : _getFilteredSortedWavs();
+  if (!list.length) return;
+  const idx = list.findIndex(w => String(w.path || '') === _activeWavPath);
+  const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+  const target = list[nextIdx];
+  if (target && target.path) playWavPath(target.path, target.name || '');
+}
+
+async function playWavPath(wavPath, titleText = '') {
+  const lbl = document.getElementById('nowPlayingLabel');
+  if (!wavPath) return;
+  _activeWavPath = String(wavPath);
+  const fname = String(wavPath).split('/').pop() || wavPath;
+  if (lbl) lbl.textContent = `Lade: ${titleText || fname}`;
+  renderWavBrowser();
+  try {
+    _spEnsureCtx();
+    const url = `/api/wav?path=${encodeURIComponent(wavPath)}&_t=${Date.now()}`;
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const arrBuf = await res.arrayBuffer();
+    const decoded = await _spCtx.decodeAudioData(arrBuf.slice(0));
+    if (_activeWavPath !== String(wavPath)) return;
+    _spBuffer = decoded;
+    _spDurationSec = decoded.duration || 0;
+    if (lbl) lbl.textContent = titleText || fname;
+    _spStartAt(0);
+  } catch (err) {
+    spStop();
+    _spBuffer = null;
+    _spDurationSec = 0;
+    _spUpdateUi();
+    if (lbl) lbl.textContent = `Fehler: ${fname}`;
+  }
+}
+
+function renderWavBrowser() {
+  const tbody = document.getElementById('wavBrowserBody');
+  if (!tbody) return;
+  const rows = _getFilteredSortedWavs();
+  _renderedWavList = rows;
+
+  const badge = document.getElementById('wavCountBadge');
+  if (badge) badge.textContent = `${rows.length} / ${_cachedWavs.length} WAVs`;
 
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="muted" style="padding:8px;">Keine passenden WAV-Dateien gefunden.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="muted" style="padding:10px;">Keine passenden WAV-Dateien gefunden.</td></tr>';
     return;
   }
 
@@ -1609,15 +2103,22 @@ function renderWavBrowser() {
     const p = String(w.path || '');
     const n = String(w.name || '');
     const role = _detectWavRole(n);
+    const rewVal = _extractWavReward(n);
+    const rewTxt = rewVal >= 0 ? rewVal.toFixed(3) : '-';
     const sz = Number(w.size_kb || 0).toFixed(1);
+    const isCur = p === _activeWavPath;
     const safeP = p.replace(/'/g, "\\'");
     const safeN = n.replace(/'/g, "\\'");
-    return `<tr style="border-bottom:1px solid #1e293b;">
-      <td style="padding:2px 6px;"><button type="button" onclick="playWavPath('${safeP}', '${safeN}')" style="padding:1px 6px;border-radius:3px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:11px;">Play</button></td>
-      <td style="padding:2px 6px;font-family:monospace;font-size:11px;word-break:break-all;">${n}</td>
-      <td style="padding:2px 6px;font-size:11px;">${role}</td>
-      <td style="padding:2px 6px;font-size:11px;white-space:nowrap;">${sz} KB</td>
-      <td style="padding:2px 6px;font-size:10px;word-break:break-all;" class="muted">${p}</td>
+    const rowBg = isCur ? 'background:#0c2d48;' : '';
+    const btnTxt = isCur ? '▶ Aktiv' : 'Play';
+    const btnBg = isCur ? '#0284c7' : '#1e293b';
+    return `<tr style="border-bottom:1px solid #1e293b;${rowBg}">
+      <td style="padding:3px 8px;white-space:nowrap;"><button type="button" onclick="playWavPath('${safeP}', '${safeN}')" style="padding:2px 8px;border-radius:3px;border:1px solid #475569;background:${btnBg};color:#f8fafc;cursor:pointer;font-size:11px;">${btnTxt}</button></td>
+      <td style="padding:3px 8px;font-family:monospace;font-size:11px;word-break:break-all;">${n}</td>
+      <td style="padding:3px 8px;font-size:11px;"><span class="pill">${role}</span></td>
+      <td style="padding:3px 8px;font-size:11px;text-align:right;font-family:monospace;">${rewTxt}</td>
+      <td style="padding:3px 8px;font-size:11px;text-align:right;white-space:nowrap;">${sz} KB</td>
+      <td style="padding:3px 8px;font-size:10px;word-break:break-all;" class="muted">${p}</td>
     </tr>`;
   }).join('');
 }
@@ -1639,7 +2140,7 @@ async function refreshPlayableWavs(forceRender = false) {
       if (prev) sel.value = prev;
     }
     const activeFilter = (document.getElementById('wavFilterInput')?.value || '').trim();
-    const isPlaying = player && !player.paused && !player.ended && player.currentSrc;
+    const isPlaying = Boolean(_spPlaying);
     if (forceRender || (!activeFilter && !isPlaying) || !document.getElementById('wavBrowserBody')?.children.length) {
       renderWavBrowser();
     }
@@ -1687,7 +2188,7 @@ window.toggleAllCfgHelp = function() {
       }
     }
     document.querySelectorAll('span, button, a, div').forEach(el => {
-      if (el.children.length === 0 && /^role_[a-z0-9_]+(\s*\(\d+\))?$/i.test((el.textContent || '').trim())) {
+      if (el.children.length === 0 && /^role_[a-z0-9_]+(\\s*\\(\\d+\\))?$/i.test((el.textContent || '').trim())) {
         el.style.borderColor = '#38bdf8';
         el.style.opacity = '0.85';
       }
@@ -1707,6 +2208,84 @@ window.toggleAllCfgHelp = function() {
     ensureActiveTabVisible();
   }
 })();
+</script>
+<script>
+
+async function loadScenariosEditor() {
+  const body = document.getElementById('scenariosEditorBody');
+  if (!body) return;
+  const data = await api('/api/scenarios');
+  renderScenariosTable(data.scenarios || []);
+}
+function renderScenariosTable(list) {
+  const body = document.getElementById('scenariosEditorBody');
+  if (!body) return;
+  body.innerHTML = list.map((s, idx) => `
+    <tr data-scen-row style="border-bottom:1px solid #1e293b;">
+      <td style="padding:4px;"><input class="scen-order" type="number" value="${s.sort_order ?? (idx + 1)}" style="width:58px;"></td>
+      <td style="padding:4px;"><input class="scen-task" type="text" value="${escapeHtml(s.task || '')}" style="width:110px;"></td>
+      <td style="padding:4px;"><input class="scen-role" type="text" value="${escapeHtml(s.role || '')}" style="width:105px;"></td>
+      <td style="padding:4px;"><input class="scen-key" type="text" value="${escapeHtml(s.base_key || 'F')}" style="width:54px;"></td>
+      <td style="padding:4px;"><input class="scen-scale" type="text" value="${escapeHtml(s.base_scale || 'minor')}" style="width:105px;"></td>
+      <td style="padding:4px;"><input class="scen-profile" type="text" value="${escapeHtml(s.profile || 'hypnotic')}" style="width:105px;"></td>
+      <td style="padding:4px;"><input class="scen-bpm" type="number" step="0.5" value="${s.base_bpm ?? 128.0}" style="width:72px;"></td>
+      <td style="padding:4px;"><input class="scen-enabled" type="checkbox" ${s.enabled ? 'checked' : ''}></td>
+      <td style="padding:4px;"><button type="button" onclick="this.closest('tr').remove()">Entfernen</button></td>
+    </tr>
+  `).join('');
+}
+function addScenarioRow() {
+  const body = document.getElementById('scenariosEditorBody');
+  if (!body) return;
+  const nextOrder = body.querySelectorAll('tr').length + 1;
+  const tr = document.createElement('tr');
+  tr.setAttribute('data-scen-row', '');
+  tr.style.borderBottom = '1px solid #1e293b';
+  tr.innerHTML = `
+    <td style="padding:4px;"><input class="scen-order" type="number" value="${nextOrder}" style="width:58px;"></td>
+    <td style="padding:4px;"><input class="scen-task" type="text" value="drums" style="width:110px;"></td>
+    <td style="padding:4px;"><input class="scen-role" type="text" value="perc" style="width:105px;"></td>
+    <td style="padding:4px;"><input class="scen-key" type="text" value="F" style="width:54px;"></td>
+    <td style="padding:4px;"><input class="scen-scale" type="text" value="minor" style="width:105px;"></td>
+    <td style="padding:4px;"><input class="scen-profile" type="text" value="kinetic" style="width:105px;"></td>
+    <td style="padding:4px;"><input class="scen-bpm" type="number" step="0.5" value="130.0" style="width:72px;"></td>
+    <td style="padding:4px;"><input class="scen-enabled" type="checkbox" checked></td>
+    <td style="padding:4px;"><button type="button" onclick="this.closest('tr').remove()">Entfernen</button></td>
+  `;
+  body.appendChild(tr);
+}
+async function saveScenariosEditor() {
+  const msg = document.getElementById('scenariosEditorMsg');
+  const rows = Array.from(document.querySelectorAll('#scenariosEditorBody tr[data-scen-row]'));
+  const scenarios = rows.map((tr, i) => ({
+    sort_order: Number(tr.querySelector('.scen-order')?.value || (i + 1)),
+    task: (tr.querySelector('.scen-task')?.value || '').trim(),
+    role: (tr.querySelector('.scen-role')?.value || '').trim(),
+    base_key: (tr.querySelector('.scen-key')?.value || 'F').trim(),
+    base_scale: (tr.querySelector('.scen-scale')?.value || 'minor').trim(),
+    profile: (tr.querySelector('.scen-profile')?.value || 'hypnotic').trim(),
+    base_bpm: Number(tr.querySelector('.scen-bpm')?.value || 128.0),
+    enabled: Boolean(tr.querySelector('.scen-enabled')?.checked),
+  }));
+  const res = await api('/api/scenarios', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ scenarios }),
+  });
+  if (msg) {
+    msg.textContent = res.ok ? `Gespeichert (${(res.scenarios || []).length} Szenarien).` : `Fehler: ${res.error || 'unbekannt'}`;
+  }
+  if (res.ok) renderScenariosTable(res.scenarios || []);
+}
+if (typeof refreshAll === 'function') {
+  const _origRefreshAll = refreshAll;
+  refreshAll = async function(...args) {
+    await _origRefreshAll.apply(this, args);
+    await loadScenariosEditor();
+  };
+}
+loadScenariosEditor();
+
 </script>
 </body>
 </html>
@@ -2527,10 +3106,6 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 raw_p = str((qs.get("path") or [""])[0])
                 wav_file = backend.resolve_wav_file(raw_p)
                 if not wav_file:
-                    fallback_list = backend.list_playable_wavs(limit=1)
-                    if fallback_list:
-                        wav_file = backend.resolve_wav_file(str(fallback_list[0].get("path") or ""))
-                if not wav_file:
                     self._send_json(404, {"error": "wav not found"})
                 else:
                     data = wav_file.read_bytes()
@@ -2545,6 +3120,10 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                         return
             elif parsed.path == "/api/loops/generators":
                 self._send_json(200, backend.get_loop_generators())
+            elif parsed.path == "/api/generator-plugins":
+                self._send_json(200, {"plugins": backend.list_generator_plugins()})
+            elif parsed.path == "/api/scenarios":
+                self._send_json(200, {"scenarios": backend.list_scenarios()})
             elif parsed.path == "/api/top-hits":
                 limit = int((qs.get("limit") or ["25"])[0])
                 role = str((qs.get("role") or [""])[0])
@@ -2575,6 +3154,21 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 mod = body.get("module_name")
                 res = backend.release_quarantine(str(mod) if mod else None)
                 self._send_json(200, {"ok": True, "result": res})
+            elif parsed.path == "/api/modules/roles":
+                try:
+                    raw_roles = body.get("roles", [])
+                    if isinstance(raw_roles, str):
+                        roles_list = [x.strip().lower() for x in raw_roles.split(",") if x.strip()]
+                    elif isinstance(raw_roles, list):
+                        roles_list = [str(x).strip().lower() for x in raw_roles if str(x).strip()]
+                    else:
+                        raise ValueError("roles muss Liste oder Komma-String sein")
+                    res = backend.set_module_roles(str(body.get("module_name") or ""), roles_list)
+                    self._send_json(200, {"ok": True, "result": res})
+                except KeyError as exc:
+                    self._send_json(404, {"ok": False, "error": str(exc)})
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
             elif parsed.path == "/api/worker/control":
                 try:
                     res = backend.control_worker(str(body.get("action") or ""))

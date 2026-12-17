@@ -91,7 +91,7 @@ class ModuleRegistry:
             presets_json = json.dumps(item.get("presets", []))
 
             row = cur.execute(
-                "SELECT sha256_16, quarantined, quarantined_until, consecutive_failures FROM dsp_module_registry WHERE module_name = ?",
+                "SELECT sha256_16, roles_json, quarantined, quarantined_until, consecutive_failures FROM dsp_module_registry WHERE module_name = ?",
                 (m_name,),
             ).fetchone()
 
@@ -113,6 +113,12 @@ class ModuleRegistry:
                 q_flag = 0 if rebuilt_now else int(row["quarantined"])
                 q_until = 0.0 if rebuilt_now else float(row["quarantined_until"])
                 consec_fail = 0 if rebuilt_now else int(row["consecutive_failures"])
+                existing_roles_raw = str(row["roles_json"] or "").strip()
+                try:
+                    existing_roles = json.loads(existing_roles_raw) if existing_roles_raw else []
+                except Exception:
+                    existing_roles = []
+                eff_roles_json = json.dumps(existing_roles) if existing_roles else roles_json
                 cur.execute(
                     """
                     UPDATE dsp_module_registry
@@ -122,7 +128,7 @@ class ModuleRegistry:
                         updated_at = ?
                     WHERE module_name = ?
                     """,
-                    (so_path, so_rel, sha, mtime, roles_json, presets_json, q_flag, q_until, consec_fail, now, m_name),
+                    (so_path, so_rel, sha, mtime, eff_roles_json, presets_json, q_flag, q_until, consec_fail, now, m_name),
                 )
 
         cur.execute(

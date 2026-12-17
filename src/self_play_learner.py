@@ -211,55 +211,72 @@ def trim_trailing_silence(
     """Kürzt End-Stille erst nach Erreichen des nächsten vollen Taktschlags (Beat-Raster)."""
     import array
     import math
+    import struct
     import wave
 
     if not wav_path.exists() or not wav_path.is_file():
         return False
     try:
-        with wave.open(str(wav_path), "rb") as wf:
-            nch = wf.getnchannels()
-            sw = wf.getsampwidth()
-            fr = wf.getframerate()
-            raw = wf.readframes(wf.getnframes())
-
-        if sw not in (1, 2) or fr <= 0 or nch <= 0 or not raw:
+        fmt_tag, nch, fr, bps, raw = _parse_wav_chunks_raw(wav_path)
+        if fr <= 0 or nch <= 0 or not raw:
             return False
 
-        if sw == 2:
-            samples = array.array("h")
-            samples.frombytes(raw)
-            thresh = peak_threshold
-        else:
-            samples = array.array("B")
-            samples.frombytes(raw)
-            thresh = max(1, peak_threshold // 128)
-
-        total_frames = len(samples) // nch
-        if total_frames <= 0:
+        is_float32 = (fmt_tag == 3 and bps == 32)
+        sw = 4 if (fmt_tag == 1 and bps == 32) else (bps // 8 if bps in (8, 16) else 0)
+        if not is_float32 and sw not in (1, 2, 4):
             return False
 
-        last_active_frame = 0
-        for f_idx in range(total_frames - 1, -1, -1):
-            base = f_idx * nch
-            active = False
-            for c in range(nch):
-                val = samples[base + c]
-                mag = abs(val) if sw == 2 else abs(val - 128)
-                if mag > thresh:
-                    active = True
+        if is_float32:
+            usable = (len(raw) // 4) * 4
+            float_samples = list(struct.unpack(f"<{usable // 4}f", raw[:usable]))
+            total_frames = len(float_samples) // nch
+            if total_frames <= 0:
+                return False
+            f_thresh = float(peak_threshold) / 32768.0
+            last_active_frame = 0
+            for f_idx in range(total_frames - 1, -1, -1):
+                base = f_idx * nch
+                if any(abs(float_samples[base + c]) > f_thresh for c in range(nch)):
+                    last_active_frame = f_idx
                     break
-            if active:
-                last_active_frame = f_idx
-                break
+        else:
+            if sw == 2:
+                samples = array.array("h")
+                samples.frombytes(raw[: (len(raw) // 2) * 2])
+                thresh = peak_threshold
+            elif sw == 4:
+                samples = array.array("i")
+                samples.frombytes(raw[: (len(raw) // 4) * 4])
+                thresh = peak_threshold * 65536
+            else:
+                samples = array.array("B")
+                samples.frombytes(raw)
+                thresh = max(1, peak_threshold // 128)
 
-        # Nach dem letzten aktiven Sample bis zum nächsten vollen Taktschlag warten
+            total_frames = len(samples) // nch
+            if total_frames <= 0:
+                return False
+
+            last_active_frame = 0
+            for f_idx in range(total_frames - 1, -1, -1):
+                base = f_idx * nch
+                active = False
+                for c in range(nch):
+                    val = samples[base + c]
+                    mag = abs(val) if sw != 1 else abs(val - 128)
+                    if mag > thresh:
+                        active = True
+                        break
+                if active:
+                    last_active_frame = f_idx
+                    break
+
         bpm_val = float(bpm) if bpm and float(bpm) > 20.0 else 128.0
         beat_frames = max(1.0, fr * (60.0 / bpm_val))
         min_end_frame = last_active_frame + 1 + max(0.0, float(tail_sec)) * fr + max(0.0, float(min_extra_beats)) * beat_frames
         beats_needed = max(1, int(math.ceil(min_end_frame / beat_frames)))
         keep_frames = int(round(beats_needed * beat_frames))
 
-        # Mindestens ein voller Beat, aber niemals über die Original-Länge hinaus
         min_frames = min(total_frames, int(round(beat_frames)))
         keep_frames = max(keep_frames, min_frames)
         keep_frames = min(total_frames, keep_frames)
@@ -267,30 +284,52 @@ def trim_trailing_silence(
         if keep_frames >= total_frames:
             return False
 
-        trimmed = array.array(samples.typecode, samples[: keep_frames * nch])
         fade_frames = min(keep_frames, max(1, int(fr * fade_sec)))
         start_fade = keep_frames - fade_frames
-        for f_idx in range(start_fade, keep_frames):
-            gain = max(0.0, min(1.0, (keep_frames - f_idx) / float(fade_frames)))
-            base = f_idx * nch
-            for c in range(nch):
-                if sw == 2:
-                    trimmed[base + c] = int(round(trimmed[base + c] * gain))
-                else:
-                    centered = (trimmed[base + c] - 128) * gain
-                    trimmed[base + c] = int(round(max(0.0, min(255.0, 128.0 + centered))))
-
         tmp_out = wav_path.with_suffix(".trim.tmp.wav")
-        with wave.open(str(tmp_out), "wb") as out_wf:
-            out_wf.setnchannels(nch)
-            out_wf.setsampwidth(sw)
-            out_wf.setframerate(fr)
-            out_wf.writeframes(trimmed.tobytes())
-        tmp_out.replace(wav_path)
+
+        if is_float32:
+            trimmed_f = float_samples[: keep_frames * nch]
+            for f_idx in range(start_fade, keep_frames):
+                gain = max(0.0, min(1.0, (keep_frames - f_idx) / float(fade_frames)))
+                base = f_idx * nch
+                for c in range(nch):
+                    trimmed_f[base + c] = float(trimmed_f[base + c] * gain)
+            out_bytes = struct.pack(f"<{len(trimmed_f)}f", *trimmed_f)
+            byte_rate = fr * nch * 4
+            block_align = nch * 4
+            data_sz = len(out_bytes)
+            riff_sz = 36 + data_sz
+            fmt_chunk = struct.pack("<4sIHHIIHH", b"fmt ", 16, 3, nch, fr, byte_rate, block_align, 32)
+            data_chunk = struct.pack("<4sI", b"data", data_sz) + out_bytes
+            tmp_out.write_bytes(b"RIFF" + struct.pack("<I", riff_sz) + b"WAVE" + fmt_chunk + data_chunk)
+        else:
+            trimmed = array.array(samples.typecode, samples[: keep_frames * nch])
+            for f_idx in range(start_fade, keep_frames):
+                gain = max(0.0, min(1.0, (keep_frames - f_idx) / float(fade_frames)))
+                base = f_idx * nch
+                for c in range(nch):
+                    if sw != 1:
+                        trimmed[base + c] = int(round(trimmed[base + c] * gain))
+                    else:
+                        centered = (trimmed[base + c] - 128) * gain
+                        trimmed[base + c] = int(round(max(0.0, min(255.0, 128.0 + centered))))
+            with wave.open(str(tmp_out), "wb") as out_wf:
+                out_wf.setnchannels(nch)
+                out_wf.setsampwidth(sw)
+                out_wf.setframerate(fr)
+                out_wf.writeframes(trimmed.tobytes())
+
+        os.replace(str(tmp_out), str(wav_path))
         return True
     except Exception:
+        try:
+            tmp_out = wav_path.with_suffix(".trim.tmp.wav")
+            if tmp_out.exists():
+                tmp_out.unlink()
+        except Exception:
+            pass
         return False
-
 
 def render_candidate_wav(
     candidate: dict[str, Any],
@@ -864,17 +903,22 @@ def curate_loops_cycle(
                 if cur_cnt < min_per_bucket:
                     bpm_val = 124.0 if "dub" in st_name else (142.0 if any(k in st_name for k in ("hard", "schranz", "tekno", "psy")) else 128.0)
                     gen_role = role_to_gen_role.get(rl_name, "rhythm")
-                    generate_and_save_loop(
+                    var_seed = random.SystemRandom().randint(100000, 99999999) + generated * 131
+                    saved_loop = generate_and_save_loop(
                         name=f"auto_{group_name}_{st_name}_{rl_name}_{int(time.time())}_{generated}",
                         role=gen_role,
                         style_hint=st_name,
                         bpm=bpm_val,
                         bars=grp_bars,
                         steps_per_bar=16,
+                        seed=var_seed,
                         db_path=p_db,
+                        existing_sigs=seen_sigs,
+                        max_retries=12,
                     )
-                    generated += 1
-                    bucket_counts[(st_name, rl_name)] = cur_cnt + 1
+                    if saved_loop and saved_loop.get("id") is not None:
+                        generated += 1
+                        bucket_counts[(st_name, rl_name)] = cur_cnt + 1
 
     return {
         "reanalyzed": reanalyzed,
@@ -911,16 +955,6 @@ def _pop_kept_pattern_for_wav(db_path: str | Path, role: str) -> dict[str, Any] 
             """,
             (str(role or "").strip().lower(),),
         ).fetchone()
-        if row is None:
-            row = conn.execute(
-                """
-                SELECT id, pattern_sig, role, style, generator, key_name, scale_name, bpm, bars, steps_per_bar, score, payload_json
-                FROM pattern_candidates
-                WHERE status = 'kept' AND used_for_wav = 0
-                ORDER BY score DESC, id DESC
-                LIMIT 1
-                """,
-            ).fetchone()
         conn.close()
         if row is None:
             return None
@@ -941,26 +975,68 @@ def _pop_kept_pattern_for_wav(db_path: str | Path, role: str) -> dict[str, Any] 
     except Exception:
         return None
 
+def _load_self_play_scenarios(db_path: str | Path) -> list[tuple[str, str, str, str, str, float]]:
+    import sqlite3 as _sq
+    fallback = [
+        ("drums", "kick", "F", "minor", "kinetic", 130.0),
+        ("bassline", "bass", "F", "minor", "hypnotic", 130.0),
+        ("dub_chords", "dub_chord", "A", "minor", "kinetic", 125.0),
+        ("melody", "melody", "D", "dorian", "hypnotic", 128.0),
+        ("drums", "perc", "F", "minor", "kinetic", 132.0),
+        ("drums", "hat", "E", "minor", "chaotic", 136.0),
+    ]
+    p = Path(db_path)
+    if not p.exists():
+        return fallback
+    try:
+        c = _sq.connect(str(p), timeout=10.0)
+        has_tbl = c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='self_play_scenarios'"
+        ).fetchone()
+        if not has_tbl:
+            c.close()
+            return fallback
+        rows = c.execute(
+            """
+            SELECT task, role, base_key, base_scale, profile, base_bpm
+            FROM self_play_scenarios
+            WHERE enabled = 1
+            ORDER BY sort_order ASC, id ASC
+            """
+        ).fetchall()
+        c.close()
+        out = [
+            (
+                str(r[0]).strip(),
+                str(r[1]).strip(),
+                str(r[2]).strip() or "F",
+                str(r[3]).strip() or "minor",
+                str(r[4]).strip() or "hypnotic",
+                float(r[5] if r[5] is not None else 128.0),
+            )
+            for r in rows
+            if r and str(r[0]).strip() and str(r[1]).strip()
+        ]
+        return out or fallback
+    except Exception:
+        return fallback
+
+
 def run_self_play_batch(
     storage: BrainStorage,
     iterations: int = 6,
-    base_seed: int = 500000,
+    base_seed: int | None = None,
     render_cmd: str | None = None,
     keep_top: int = 3,
     keep_dir: Path = DEFAULT_KEEP_DIR,
     registry: ModuleRegistry | None = None,
     min_keep_reward: float = 0.0,
     keep_per_role: bool = False,
+    seed_mode: str | None = None,
 ) -> list[dict[str, Any]]:
     """Erzeugt Kandidaten, rendert WAVs, misst Features und speichert Ergebnisse in SQLite."""
-    scenarios = [
-        ("drums", "kick", "kick_sub", "F", "minor", "kinetic", 130.0),
-        ("bassline", "bass", "spacedrone", "F", "minor", "hypnotic", 130.0),
-        ("dub_chords", "dub_chord", "dub_chord", "A", "minor", "kinetic", 125.0),
-        ("melody", "melody", "spacedrone", "D", "dorian", "hypnotic", 128.0),
-        ("drums", "perc", "perc_poly", "F", "minor", "kinetic", 132.0),
-        ("drums", "hat", "hat_metal", "E", "minor", "chaotic", 136.0),
-    ]
+    _db_for_scen = getattr(storage, "db_path", None) or "/opt/synapsBrain/data/synaps_brain.db"
+    scenarios = _load_self_play_scenarios(_db_for_scen)
     style_pool = [str(s) for s in (ALL_STYLES or ("deep_techno", "dub_techno", "minimal_hypnotic", "psytrance"))]
     key_pool = ("F", "A", "C", "G", "D", "E", "A#", "F#")
     scale_pool = ("minor", "dorian", "phrygian", "harmonic_minor")
@@ -1010,19 +1086,37 @@ def run_self_play_batch(
     with tempfile.TemporaryDirectory(prefix="synaps_eval_") as tmp_str:
         tmp_dir = Path(tmp_str)
 
+        fallback_by_role = {
+            "kick": "kick_sub",
+            "bass": "tectonic",
+            "dub_chord": "dub_chord",
+            "melody": "spacedrone",
+            "perc": "perc_poly",
+            "hat": "hat_metal",
+        }
+
         for i in range(max(1, iterations)):
-            task, role, scenario_mod, base_key, base_scale, profile, base_bpm = scenarios[i % len(scenarios)]
-            rot_style = style_pool[(i + int(base_seed)) % len(style_pool)] if style_pool else profile
-            key_name = base_key if (i % 2 == 0) else key_pool[(i + int(base_seed) // 17) % len(key_pool)]
-            scale_name = base_scale if (i % 3 != 1) else scale_pool[(i + int(base_seed)) % len(scale_pool)]
+            task, role, base_key, base_scale, profile, base_bpm = scenarios[i % len(scenarios)]
+            _eff_base = int(base_seed) if base_seed is not None else random.SystemRandom().randint(100000, 99999999)
+            rot_style = style_pool[(i + _eff_base) % len(style_pool)] if style_pool else profile
+            key_name = base_key if (i % 2 == 0) else key_pool[(i + _eff_base // 17) % len(key_pool)]
+            scale_name = base_scale if (i % 3 != 1) else scale_pool[(i + _eff_base) % len(scale_pool)]
             bpm = round(base_bpm + (((i * 3) % 9) - 4) * 0.5, 1)
-            explore_pick = registry.select_module_for_role(role)
-            use_explore = (i % 3 == 2) or (scenario_mod.lower() in quarantined_names)
-            if use_explore and explore_pick:
-                dsp_mod = str(explore_pick["module_name"])
+            role_pick = registry.select_module_for_role(role)
+            if role_pick and str(role_pick.get("module_name", "")).strip():
+                dsp_mod = str(role_pick["module_name"]).strip()
             else:
-                dsp_mod = scenario_mod
-            seed = int(base_seed) + i * 17
+                dsp_mod = fallback_by_role.get(role, "spacedrone")
+            _sm = str(seed_mode or os.environ.get("SYNAPSBRAIN_SEED_MODE") or "random").strip().lower()
+            if _sm not in {"random", "salt_step", "seq"}:
+                _sm = "random"
+            if _sm == "seq":
+                seed = _eff_base + i * 17
+            elif _sm == "salt_step":
+                _run_salt = (int(time.time() * 1000) // 2500) % 100000
+                seed = _eff_base + _run_salt * 997 + i * 17
+            else:
+                seed = random.SystemRandom().randint(100000, 99999999)
             payload = {
                 "protocol_version": 1,
                 "task": task,
@@ -1120,26 +1214,26 @@ def run_self_play_batch(
                 while target_keep.exists() or any(item[1] == target_keep for item in top_records):
                     target_keep = (keep_dir_res / f"top_{role}_{seed}_{safe_mod}_{stamp_ms}_{i}_{_dup_idx}_r{reward:.3f}.wav").resolve()
                     _dup_idx += 1
-                # Gleiche (role, seed)-Kombination nur behalten, wenn der neue Reward mindestens gleichwertig ist
+                # Bis zu 3 Varianten derselben (role, seed)-Kombination behalten, nur den schwächsten bei Bedarf verdrängen
                 existing_same = [
                     idx for idx, rec in enumerate(top_records)
                     if str(rec[2].get("role", "")) == str(role)
                     and int(rec[2].get("seed", -999999)) == int(seed)
                 ]
                 skip_append = False
-                if existing_same:
-                    best_prev = max(float(top_records[idx][0]) for idx in existing_same)
-                    if float(reward) < best_prev:
+                if len(existing_same) >= 1:
+                    worst_idx = min(existing_same, key=lambda idx: float(top_records[idx][0]))
+                    worst_rew = float(top_records[worst_idx][0])
+                    if float(reward) < worst_rew:
                         skip_append = True
                     else:
-                        for idx in sorted(existing_same, reverse=True):
-                            prev_path = top_records[idx][1]
-                            if prev_path and Path(prev_path).exists() and Path(prev_path) != target_keep:
-                                try:
-                                    Path(prev_path).unlink()
-                                except OSError:
-                                    pass
-                            top_records.pop(idx)
+                        prev_path = top_records[worst_idx][1]
+                        if prev_path and Path(prev_path).exists() and Path(prev_path) != target_keep:
+                            try:
+                                Path(prev_path).unlink()
+                            except OSError:
+                                pass
+                        top_records.pop(worst_idx)
 
                 if not skip_append:
                     top_records.append(
@@ -1157,19 +1251,39 @@ def run_self_play_batch(
                             },
                         )
                     )
-                top_records.sort(key=lambda item: item[0], reverse=True)
-
-                if keep_per_role:
-                    _per_role_counts: dict[str, int] = {}
-                    kept_slice = []
-                    for _item in top_records:
-                        _r_name = str(_item[2].get("role") or "")
-                        _cnt = _per_role_counts.get(_r_name, 0)
-                        if _cnt < keep_top:
-                            kept_slice.append(_item)
-                            _per_role_counts[_r_name] = _cnt + 1
+                _sel_mode = os.environ.get("SYNAPSBRAIN_SELECTION_MODE", "diverse")
+                if _sel_mode == "random":
+                    _shuffled = list(top_records)
+                    random.SystemRandom().shuffle(_shuffled)
+                    kept_slice = _shuffled[:keep_top]
+                elif _sel_mode == "top_reward":
+                    top_records.sort(key=lambda item: item[0], reverse=True)
+                    if keep_per_role:
+                        _per_role_counts: dict[str, int] = {}
+                        kept_slice = []
+                        for _item in top_records:
+                            _r_name = str(_item[2].get("role") or "")
+                            _cnt = _per_role_counts.get(_r_name, 0)
+                            if _cnt < keep_top:
+                                kept_slice.append(_item)
+                                _per_role_counts[_r_name] = _cnt + 1
+                    else:
+                        kept_slice = top_records[:keep_top]
                 else:
-                    kept_slice = top_records[:keep_top]
+                    # diverse: bunte Mischung über Rollen/Seeds (leicht nach Reward gewichtet, aber nicht auf Klone/Top-Score begrenzt)
+                    _buckets: dict[str, list] = {}
+                    for _item in sorted(top_records, key=lambda it: (float(it[0]) + random.SystemRandom().uniform(-0.15, 0.15)), reverse=True):
+                        _r_name = str(_item[2].get("role") or "other")
+                        _buckets.setdefault(_r_name, []).append(_item)
+                    _role_keys = sorted(_buckets.keys())
+                    _pick = []
+                    _idx = 0
+                    while len(_pick) < keep_top and any(_buckets[rk] for rk in _role_keys):
+                        _rk = _role_keys[_idx % len(_role_keys)]
+                        if _buckets[_rk]:
+                            _pick.append(_buckets[_rk].pop(0))
+                        _idx += 1
+                    kept_slice = _pick
                 existing_kept = {item[1].resolve() for item in kept_slice}
                 for existing_wav in keep_dir_res.glob("*.wav"):
                     if existing_wav.resolve() not in existing_kept:
@@ -1275,6 +1389,7 @@ def main() -> None:
     parser.add_argument("--render-cmd", default=None, help="Optionales externes Render-Kommando")
     parser.add_argument("--keep-decisions", type=int, default=2500, help="Maximale Anzahl Einträge in brain_decisions")
     parser.add_argument("--keep-top", type=int, default=3, help="Anzahl der besten WAVs unter data/eval_wavs/")
+    parser.add_argument("--keep-dir", default=str(DEFAULT_KEEP_DIR), help="Zielverzeichnis für behaltene Top-WAVs")
     parser.add_argument("--loop", action="store_true", help="Endlos im Loop laufen bis SIGTERM/SIGINT")
     parser.add_argument("--sleep", type=float, default=5.0, help="Pause in Sekunden zwischen Loop-Durchlaeufen")
     args = parser.parse_args()
@@ -1297,6 +1412,8 @@ def main() -> None:
         _eff_batch_iters = int(args.iterations)
         _eff_sleep_sec = float(getattr(args, "sleep", 5.0))
         _eff_keep_dec = int(getattr(args, "keep_decisions", 2500))
+        _eff_seed_mode = "random"
+        _eff_selection_mode = "diverse"
         if _cfg_path.exists():
             try:
                 _live_cfg = json.loads(_cfg_path.read_text(encoding="utf-8"))
@@ -1313,19 +1430,26 @@ def main() -> None:
                         _eff_sleep_sec = max(0.5, float(_live_cfg["loop_sleep_sec"]))
                     if "keep_decisions" in _live_cfg:
                         _eff_keep_dec = max(100, int(_live_cfg["keep_decisions"]))
+                    if "seed_mode" in _live_cfg and str(_live_cfg["seed_mode"]) in {"random", "salt_step", "seq"}:
+                        _eff_seed_mode = str(_live_cfg["seed_mode"])
+                    if "selection_mode" in _live_cfg and str(_live_cfg["selection_mode"]) in {"diverse", "random", "top_reward"}:
+                        _eff_selection_mode = str(_live_cfg["selection_mode"])
             except Exception:
                 pass
 
         storage = BrainStorage(args.db)
         try:
+            _eff_keep_dir = Path(getattr(args, "keep_dir", str(DEFAULT_KEEP_DIR)))
             res = run_self_play_batch(
                 storage=storage,
                 iterations=_eff_batch_iters,
                 base_seed=args.seed,
                 render_cmd=args.render_cmd,
                 keep_top=_eff_keep_top,
+                keep_dir=_eff_keep_dir,
                 min_keep_reward=_eff_min_reward,
-                keep_per_role=True,
+                keep_per_role=_eff_keep_per_role,
+                seed_mode=_eff_seed_mode,
             )
             print(json.dumps({"evaluated": len(res), "results": res, "stats": storage.stats()}, indent=2))
         finally:

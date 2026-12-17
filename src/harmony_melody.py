@@ -71,17 +71,30 @@ def pick_degree_midi(pool: list[int], degree_idx: int, octave_shift: int = 0) ->
 
 
 def build_motif_degrees(rng: random.Random, role: str) -> list[int]:
-    """Erzeugt eine kurze Motiv-Zelle mit Grundton-Anker und Wiederholungs-/Kontrast-Tönen."""
+    """Erzeugt eine Motiv-Zelle mit variierendem Einstieg, Sprüngen und Kontrast-Tönen."""
     if role == "bass":
-        base = [0, 0, 4, 2, 0, 3, 4, 6]
+        seeds = [
+            [0, 0, 4, 2, 0, 3, 4, 6],
+            [0, 4, 0, 3, 2, 4, 6, 4],
+            [2, 0, 4, 4, 0, 6, 3, 2],
+            [0, 2, 4, 0, 5, 4, 2, 0],
+        ]
     else:
-        base = [0, 2, 4, 2, 4, 6, 4, 2]
-
-    # Mittlere Töne leicht variieren, Grundton-Anker auf Position 0 erhalten
-    mutated = [base[0]]
-    for deg in base[1:]:
-        if rng.random() < 0.35:
-            deg = max(0, min(6, deg + rng.choice([-1, 1, 2])))
+        seeds = [
+            [0, 2, 4, 2, 4, 6, 4, 2],
+            [4, 2, 0, 3, 5, 4, 2, 6],
+            [2, 5, 4, 1, 3, 6, 5, 2],
+            [0, 4, 6, 3, 5, 2, 4, 1],
+        ]
+    base = list(rng.choice(seeds))
+    start_deg = base[0] if rng.random() < 0.55 else max(0, min(6, base[0] + rng.choice([-1, 0, 1, 2, 4])))
+    mutated = [start_deg]
+    for idx, deg in enumerate(base[1:], start=1):
+        if rng.random() < 0.65:
+            step_delta = rng.choice([-3, -2, -1, 1, 2, 3, 4])
+            deg = max(0, min(6, deg + step_delta))
+        elif idx % 2 == 1 and rng.random() < 0.35:
+            deg = (deg + 2) % 7
         mutated.append(deg)
     return mutated
 

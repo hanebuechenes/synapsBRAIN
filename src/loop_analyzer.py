@@ -415,6 +415,70 @@ def build_track_loop_set(
     }
 
 
+
+PLUGIN_DIR = Path("/opt/synapsBrain/generator_plugins")
+_PLUGIN_CONFIG_PATH = Path("/opt/synapsBrain/data/admin_config.json")
+
+
+def discover_generator_plugins() -> list[dict[str, Any]]:
+    """Entdeckt Generator-Scripts im Plugin-Verzeichnis und ergänzt Aktivstatus."""
+    disabled_ids: set[str] = set()
+    if _PLUGIN_CONFIG_PATH.exists():
+        try:
+            import json
+            cfg = json.loads(_PLUGIN_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(cfg, dict) and isinstance(cfg.get("disabled_generator_plugins"), list):
+                disabled_ids = {str(x) for x in cfg["disabled_generator_plugins"]}
+        except Exception:
+            pass
+
+    plugins: list[dict[str, Any]] = []
+    if not PLUGIN_DIR.exists():
+        return plugins
+
+    import importlib.util
+    for py_file in sorted(PLUGIN_DIR.glob("*.py")):
+        if py_file.name.startswith("_"):
+            continue
+        mod_name = f"synaps_gen_plugin_{py_file.stem}"
+        try:
+            spec = importlib.util.spec_from_file_location(mod_name, str(py_file))
+            if not spec or not spec.loader:
+                continue
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            fn = getattr(mod, "generate_events", None)
+            if not callable(fn):
+                continue
+            meta = getattr(mod, "PLUGIN_META", {}) or {}
+            pid = str(meta.get("id") or py_file.stem)
+            roles = [str(r).strip().lower() for r in (meta.get("roles") or []) if str(r).strip()]
+            plugins.append({
+                "id": pid,
+                "file": py_file.name,
+                "path": str(py_file),
+                "name": str(meta.get("name") or pid),
+                "roles": roles,
+                "profiles": [str(p).strip().lower() for p in (meta.get("profiles") or [])],
+                "description": str(meta.get("description") or ""),
+                "enabled": pid not in disabled_ids,
+                "callable": fn,
+            })
+        except Exception as exc:
+            plugins.append({
+                "id": py_file.stem,
+                "file": py_file.name,
+                "path": str(py_file),
+                "name": py_file.stem,
+                "roles": [],
+                "profiles": [],
+                "description": f"Fehler beim Laden: {exc}",
+                "enabled": False,
+                "callable": None,
+            })
+    return plugins
+
+
 def build_symbolic_events_from_engines(
     *,
     role: str = "rhythm",
@@ -429,6 +493,29 @@ def build_symbolic_events_from_engines(
     poly_ratio: tuple[int, int] | None = None,
     seed: int = 42,
 ) -> list[dict[str, Any]]:
+    norm_check_role = (role or "rhythm").strip().lower()
+    matching_plugins = [
+        p for p in discover_generator_plugins()
+        if p.get("enabled") and callable(p.get("callable")) and (not p.get("roles") or norm_check_role in p["roles"])
+    ]
+    if matching_plugins and template_mask is None:
+        p_rng = random.Random(int(seed))
+        chosen_plugin = p_rng.choice(matching_plugins)
+        try:
+            p_events = chosen_plugin["callable"]({
+                "role": norm_check_role,
+                "bars": bars,
+                "steps_per_bar": steps_per_bar,
+                "key": key,
+                "scale": scale,
+                "goal_profile": goal_profile,
+                "seed": seed,
+            })
+            if isinstance(p_events, list) and len(p_events) > 0:
+                return p_events
+        except Exception:
+            pass
+
     rng = random.Random(seed)
     spb = max(4, int(steps_per_bar))
     total_bars = max(1, int(bars))
@@ -542,21 +629,51 @@ def generate_and_save_loop(
     poly_ratio: tuple[int, int] | None = None,
     seed: int = 42,
     db_path: Path = DEFAULT_DB_PATH,
+    existing_sigs: set[str] | None = None,
+    max_retries: int = 10,
 ) -> dict[str, Any]:
-    events = build_symbolic_events_from_engines(
-        role=role,
-        bars=bars,
-        steps_per_bar=steps_per_bar,
-        key=key,
-        scale=scale,
-        goal_profile=goal_profile,
-        template_mask=template_mask,
-        euclid_cfg=euclid_cfg,
-        neighbor_masks=neighbor_masks,
-        poly_ratio=poly_ratio,
-        seed=seed,
-    )
-    return save_loop(
+    known_sigs: set[str] = set(existing_sigs) if existing_sigs else set()
+    p_db = Path(db_path)
+    if p_db.exists():
+        try:
+            c = sqlite3.connect(str(p_db), timeout=10.0)
+            c.execute("CREATE TABLE IF NOT EXISTS loops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, loop_type TEXT NOT NULL, style TEXT NOT NULL, bpm REAL NOT NULL, bars INTEGER NOT NULL, steps_per_bar INTEGER NOT NULL, root_note TEXT, scale TEXT, energy_score REAL NOT NULL DEFAULT 0.0, pattern_sig TEXT NOT NULL UNIQUE, payload_json TEXT NOT NULL, created_at REAL NOT NULL);")
+            known_sigs.update(r[0] for r in c.execute("SELECT pattern_sig FROM loops WHERE pattern_sig IS NOT NULL"))
+            c.close()
+        except Exception:
+            pass
+
+    cur_seed = int(seed)
+    events: list[dict[str, Any]] = []
+    for attempt in range(max(1, int(max_retries)) + 1):
+        cand_events = build_symbolic_events_from_engines(
+            role=role,
+            bars=bars,
+            steps_per_bar=steps_per_bar,
+            key=key,
+            scale=scale,
+            goal_profile=goal_profile,
+            template_mask=template_mask,
+            euclid_cfg=euclid_cfg,
+            neighbor_masks=neighbor_masks,
+            poly_ratio=poly_ratio,
+            seed=cur_seed,
+        )
+        events = cand_events
+        feat, _ = analyze_symbolic_loop(
+            cand_events,
+            bpm=bpm,
+            bars=bars,
+            steps_per_bar=steps_per_bar,
+            style_hint=style_hint,
+            role_hint=role,
+        )
+        if feat.pattern_sig not in known_sigs:
+            known_sigs.add(feat.pattern_sig)
+            break
+        cur_seed = int(seed) + (attempt + 1) * 7919 + random.randint(1, 9999)
+
+    saved = save_loop(
         name=name,
         events=events,
         db_path=db_path,
@@ -567,3 +684,6 @@ def generate_and_save_loop(
         scale=scale if role != "rhythm" else None,
         style_hint=style_hint,
     )
+    if existing_sigs is not None and saved.get("pattern_sig"):
+        existing_sigs.add(str(saved["pattern_sig"]))
+    return saved
