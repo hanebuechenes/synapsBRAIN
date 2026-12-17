@@ -261,8 +261,7 @@ class BrainAdminBackend:
                     continue
             return None
 
-        cand = Path(s)
-        direct = _within_allowed(cand)
+        direct = _within_allowed(Path(s))
         if direct:
             return direct
 
@@ -278,6 +277,29 @@ class BrainAdminBackend:
                             return found
                 except Exception:
                     continue
+
+            parts = fname[:-4].split("_")
+            prefixes = []
+            if len(parts) >= 3:
+                prefixes.append("_".join(parts[:3]) + "_*.wav")
+            if len(parts) >= 2:
+                prefixes.append("_".join(parts[:2]) + "_*.wav")
+            for pat in prefixes:
+                for root in allowed_roots:
+                    if not root.exists():
+                        continue
+                    try:
+                        matches = sorted(
+                            (m for m in root.rglob(pat) if m.is_file()),
+                            key=lambda x: x.stat().st_mtime,
+                            reverse=True,
+                        )
+                        for m in matches:
+                            found = _within_allowed(m)
+                            if found:
+                                return found
+                    except Exception:
+                        continue
         return None
 
     def get_loop_generators(self) -> dict[str, Any]:
@@ -918,10 +940,28 @@ HTML_PAGE = """<!doctype html>
       
     </section>
 
-    
-
-    
-    </div>
+    <section class="card" id="workerControl" style="margin-top:14px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;">
+        <div>
+          <strong>24/7 Worker (synapsbrain-worker.service):</strong>
+          <span id="wkBadge" style="padding:2px 8px;border-radius:4px;background:#333;margin-left:6px;">lade...</span>
+          <span id="wkMeta" style="opacity:0.75;font-size:0.9em;margin-left:8px;"></span>
+          <div id="pwMeta" style="opacity:0.85;font-size:0.88em;margin-top:6px;">Stufe 1 Pattern-Worker (synapsbrain-pattern-worker.service): <span id="pwStats">lade Pool...</span></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <button type="button" onclick="wkControl('stop')">Pause (Stop)</button>
+          <button type="button" onclick="wkControl('start')">Start</button>
+          <button type="button" onclick="wkControl('restart')">Restart</button>
+          <label style="margin-left:8px;font-size:0.9em;">Batch Iters:
+            <input id="wkBatchIters" type="number" min="1" max="200" value="10" style="width:64px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
+          </label>
+          <button type="button" onclick="wkRunBatch()">Run Batch</button>
+        </div>
+      </div>
+      <div id="wkBatchState" style="margin-top:8px;font-size:0.9em;opacity:0.9;"></div>
+      <pre id="wkLogs" style="box-sizing:border-box;width:100%;max-width:100%;margin-top:8px;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101216;padding:8px;border-radius:6px;font-size:12px;line-height:1.35;"></pre>
+    </section>
+</div>
 <div id="view-modules" class="subview">
 <section class="card" id="wavBrowserCard" style="margin-bottom:10px;padding:8px 10px;">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
@@ -1191,11 +1231,10 @@ function switchTab(tabName) {
         if (secTagsQ.parentElement !== vModules) vModules.appendChild(secTagsQ);
         secTagsQ.style.display = target === 'modules' ? 'grid' : 'none';
       }
-      if (secWorker) {
-        const showWorker = (target === 'overview' || target === 'config');
-        secWorker.style.display = showWorker ? 'block' : 'none';
-        const dest = (target === 'config' && vConfig) ? vConfig : vOverview;
-        if (showWorker && dest && secWorker.parentElement !== dest) {
+      if (secWorker && vConfig) {
+        secWorker.style.display = target === 'config' ? 'block' : 'none';
+        if (secWorker.parentElement !== vConfig) vConfig.appendChild(secWorker);
+      }
           dest.appendChild(secWorker);
         }
       }
@@ -1507,8 +1546,28 @@ async function playWavPath(wavPath, titleText = '', _retried = false) {
   const fname = String(wavPath).split('/').pop() || wavPath;
   const url = `/api/wav?path=${encodeURIComponent(wavPath)}`;
 
-  player.onerror = () => {
+  player.onerror = async () => {
     player.onerror = null;
+    if (!_retried) {
+      try {
+        const res = await fetch('/api/wavs?limit=50', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data.wavs) ? data.wavs : [];
+          const baseParts = fname.replace(/\.wav$/i, '').split('_');
+          const prefix3 = baseParts.slice(0, 3).join('_').toLowerCase();
+          const role = _detectWavRole(fname);
+          const candidate =
+            (prefix3 ? list.find(w => String(w.name || '').toLowerCase().startsWith(prefix3 + '_')) : null) ||
+            (role !== '-' ? list.find(w => _detectWavRole(w.name) === role) : null) ||
+            list[0];
+          if (candidate && candidate.path && candidate.path !== wavPath) {
+            await playWavPath(candidate.path, candidate.name || titleText, true);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
     player.removeAttribute('src');
     player.load();
     if (lbl) lbl.textContent = `Nicht abspielbar / nicht mehr vorhanden: ${fname}`;
@@ -2467,6 +2526,10 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
             elif parsed.path == "/api/wav":
                 raw_p = str((qs.get("path") or [""])[0])
                 wav_file = backend.resolve_wav_file(raw_p)
+                if not wav_file:
+                    fallback_list = backend.list_playable_wavs(limit=1)
+                    if fallback_list:
+                        wav_file = backend.resolve_wav_file(str(fallback_list[0].get("path") or ""))
                 if not wav_file:
                     self._send_json(404, {"error": "wav not found"})
                 else:
