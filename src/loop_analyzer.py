@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 import sqlite3
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+from harmony_melody import build_motif_degrees, build_scale_pool, pick_degree_midi
+from rhythm_engines import build_bar_rhythm
 
 DEFAULT_DB_PATH = Path("/opt/synapsBrain/data/synaps_brain.db")
 
@@ -68,6 +72,7 @@ def analyze_symbolic_loop(
     bars: int = 2,
     steps_per_bar: int = 16,
     style_hint: str | None = None,
+    role_hint: str | None = None,
 ) -> tuple[LoopFeatures, dict[str, Any]]:
     total_steps = max(1, bars * steps_per_bar)
     active_steps: set[int] = set()
@@ -104,12 +109,29 @@ def analyze_symbolic_loop(
     pitch_span = (max(pitches) - min(pitches)) if len(pitches) >= 2 else 0
     avg_vel = (sum(velocities) / float(len(velocities))) if velocities else 0.0
 
-    if pitches and unique_pitches >= 3:
-        loop_type = "melody" if pitch_span >= 5 else "bassline"
-    elif pitches and unique_pitches > 0:
-        loop_type = "chord_stab"
-    else:
+    step_note_counts: dict[int, int] = {}
+    for ev in normalized_events:
+        if ev["note"] is not None:
+            s_key = int(round(float(ev["step"]))) % total_steps
+            step_note_counts[s_key] = step_note_counts.get(s_key, 0) + 1
+
+    poly_steps = sum(1 for cnt in step_note_counts.values() if cnt >= 2)
+    avg_pitch = (sum(pitches) / float(len(pitches))) if pitches else 0.0
+    max_pitch = max(pitches) if pitches else 0
+    role_l = str(role_hint or "").strip().lower()
+
+    if not pitches:
         loop_type = "rhythm"
+    elif role_l in {"chord_stab", "dub_chord", "chords", "stab"} or (
+        poly_steps >= 2 and avg_pitch >= 52.0
+    ):
+        loop_type = "chord_stab"
+    elif role_l in {"bassline", "bass"} or (max_pitch <= 55 and avg_pitch <= 50.0):
+        loop_type = "bassline"
+    elif unique_pitches >= 3:
+        loop_type = "melody" if pitch_span >= 7 or avg_pitch >= 56.0 else "bassline"
+    else:
+        loop_type = "bassline" if avg_pitch <= 52.0 else "chord_stab"
 
     style = (
         style_hint
@@ -210,9 +232,15 @@ def save_loop(
     root_note: str | None = None,
     scale: str | None = None,
     style_hint: str | None = None,
+    role_hint: str | None = None,
 ) -> dict[str, Any]:
     features, payload = analyze_symbolic_loop(
-        events, bpm=bpm, bars=bars, steps_per_bar=steps_per_bar, style_hint=style_hint
+        events,
+        bpm=bpm,
+        bars=bars,
+        steps_per_bar=steps_per_bar,
+        style_hint=style_hint,
+        role_hint=role_hint,
     )
     now = time.time()
     conn = sqlite3.connect(str(db_path), timeout=30.0)
@@ -377,3 +405,157 @@ def build_track_loop_set(
             limit=4,
         ),
     }
+
+
+def build_symbolic_events_from_engines(
+    *,
+    role: str = "rhythm",
+    bars: int = 2,
+    steps_per_bar: int = 16,
+    key: str = "F",
+    scale: str = "minor",
+    goal_profile: str = "hypnotic",
+    template_mask: list[int] | None = None,
+    euclid_cfg: dict[str, int] | None = None,
+    neighbor_masks: dict[str, set[int]] | None = None,
+    poly_ratio: tuple[int, int] | None = None,
+    seed: int = 42,
+) -> list[dict[str, Any]]:
+    rng = random.Random(seed)
+    spb = max(4, int(steps_per_bar))
+    total_bars = max(1, int(bars))
+
+    norm_role = (role or "rhythm").strip().lower()
+    is_melodic = norm_role in {"bass", "bassline", "melody", "lead", "dub_chord", "chords", "stab"}
+
+    default_templates: dict[str, list[int]] = {
+        "kick": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+        "rhythm": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0],
+        "hat": [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+        "perc": [0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0],
+        "bass": [1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+        "melody": [1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0],
+        "dub_chord": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+    }
+    mask_template = (
+        template_mask
+        if template_mask is not None
+        else default_templates.get(norm_role, default_templates["rhythm"])
+    )
+    euclid_params = euclid_cfg if euclid_cfg is not None else {"pulses": max(2, spb // 4), "rotation": 0}
+    neighbors = neighbor_masks if neighbor_masks is not None else {}
+
+    low_midi, high_midi = (36, 55) if norm_role in {"bass", "bassline"} else (48, 76)
+    pool = build_scale_pool(key=key, scale=scale, low_midi=low_midi, high_midi=high_midi)
+    motif = build_motif_degrees(rng=rng, role="bass" if norm_role in {"bass", "bassline"} else "melody")
+
+    events: list[dict[str, Any]] = []
+    motif_idx = 0
+
+    for bar_idx in range(total_bars):
+        bar_mask = build_bar_rhythm(
+            rng=rng,
+            role=norm_role,
+            steps_per_bar=spb,
+            bar_idx=bar_idx,
+            total_bars=total_bars,
+            goal_profile=goal_profile,
+            template_mask=mask_template,
+            euclid_cfg=euclid_params,
+            neighbor_masks=neighbors,
+            poly_ratio=poly_ratio,
+        )
+        bar_offset = bar_idx * spb
+
+        for step_in_bar, hit in enumerate(bar_mask):
+            if hit != 1:
+                continue
+
+            abs_step = float(bar_offset + step_in_bar)
+            accent = 14 if (step_in_bar % 4 == 0) else (8 if (step_in_bar % 2 == 0) else -4)
+            base_vel = 108 if goal_profile == "kinetic" else (88 if goal_profile == "hypnotic" else 98)
+            vel = max(35, min(127, base_vel + accent + rng.randint(-6, 6)))
+
+            if is_melodic:
+                deg = motif[motif_idx % len(motif)]
+                octave_shift = (
+                    1
+                    if (norm_role in {"melody", "lead"} and step_in_bar >= spb // 2 and rng.random() < 0.35)
+                    else 0
+                )
+                motif_idx += 1
+                if norm_role in {"dub_chord", "chords", "stab"}:
+                    dur = 1.5
+                    chord_degs = [deg, deg + 2, deg + 4]
+                    for v_idx, c_deg in enumerate(chord_degs):
+                        v_note = pick_degree_midi(pool, c_deg, octave_shift=octave_shift)
+                        v_vel = max(35, min(127, vel - v_idx * 5))
+                        events.append({
+                            "step": abs_step,
+                            "note": v_note,
+                            "velocity": int(v_vel),
+                            "duration_steps": float(dur),
+                        })
+                else:
+                    note_midi: int | None = pick_degree_midi(pool, deg, octave_shift=octave_shift)
+                    dur = 0.75 if norm_role in {"bass", "bassline"} else 0.5
+                    events.append({
+                        "step": abs_step,
+                        "note": note_midi,
+                        "velocity": int(vel),
+                        "duration_steps": float(dur),
+                    })
+            else:
+                dur = 0.25 if norm_role in {"hat", "perc"} else 0.5
+                events.append({
+                    "step": abs_step,
+                    "note": None,
+                    "velocity": int(vel),
+                    "duration_steps": float(dur),
+                })
+
+    return events
+
+
+def generate_and_save_loop(
+    name: str,
+    *,
+    role: str = "rhythm",
+    bpm: float = 126.0,
+    bars: int = 2,
+    steps_per_bar: int = 16,
+    key: str = "F",
+    scale: str = "minor",
+    goal_profile: str = "hypnotic",
+    style_hint: str | None = None,
+    template_mask: list[int] | None = None,
+    euclid_cfg: dict[str, int] | None = None,
+    neighbor_masks: dict[str, set[int]] | None = None,
+    poly_ratio: tuple[int, int] | None = None,
+    seed: int = 42,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> dict[str, Any]:
+    events = build_symbolic_events_from_engines(
+        role=role,
+        bars=bars,
+        steps_per_bar=steps_per_bar,
+        key=key,
+        scale=scale,
+        goal_profile=goal_profile,
+        template_mask=template_mask,
+        euclid_cfg=euclid_cfg,
+        neighbor_masks=neighbor_masks,
+        poly_ratio=poly_ratio,
+        seed=seed,
+    )
+    return save_loop(
+        name=name,
+        events=events,
+        db_path=db_path,
+        bpm=bpm,
+        bars=bars,
+        steps_per_bar=steps_per_bar,
+        root_note=key if role != "rhythm" else None,
+        scale=scale if role != "rhythm" else None,
+        style_hint=style_hint,
+    )

@@ -11,7 +11,8 @@ _SRC_DIR = str(Path(__file__).resolve().parent)
 if _SRC_DIR not in _sys.path:
     _sys.path.insert(0, _SRC_DIR)
 
-from harmony_melody import build_motif_degrees, build_phrase_automation, build_scale_pool, pick_degree_midi
+from harmony_melody import NOTE_OFFSETS, build_motif_degrees, build_phrase_automation, build_scale_pool, pick_degree_midi
+from loop_analyzer import build_track_loop_set, query_loops
 from rhythm_engines import build_bar_rhythm, extract_neighbor_masks
 from storage import BrainStorage
 
@@ -207,6 +208,129 @@ def _build_structure_plan(
     ]
 
 
+
+
+_ROLE_TO_LOOP_TYPES: dict[str, list[str]] = {
+    "kick": ["rhythm"],
+    "hat": ["rhythm"],
+    "snare": ["rhythm"],
+    "perc": ["rhythm"],
+    "groove": ["rhythm"],
+    "bass": ["bassline", "melody"],
+    "melody": ["melody", "bassline"],
+    "dub_chord": ["chord_stab", "melody"],
+}
+
+
+def _select_db_loop(
+    *,
+    db_path: Path,
+    style: str | None,
+    role: str,
+    bpm: float,
+    idx: int,
+) -> dict[str, Any] | None:
+    loop_types = _ROLE_TO_LOOP_TYPES.get(role, ["rhythm", "melody", "bassline", "chord_stab"])
+    for ltype in loop_types:
+        matches = query_loops(
+            db_path=db_path,
+            style=style or None,
+            loop_type=ltype,
+            bpm_min=bpm - 10.0,
+            bpm_max=bpm + 10.0,
+            limit=8,
+        )
+        if not matches and style:
+            matches = query_loops(
+                db_path=db_path,
+                style=None,
+                loop_type=ltype,
+                bpm_min=bpm - 12.0,
+                bpm_max=bpm + 12.0,
+                limit=8,
+            )
+        if matches:
+            return matches[idx % len(matches)]
+    return None
+
+
+def _map_loop_events_to_pattern(
+    loop_rec: dict[str, Any],
+    *,
+    bars: int,
+    steps_per_bar: int,
+    ticks_per_step: int,
+    key: str,
+    scale: str,
+    role: str,
+    is_pitched: bool,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    raw_events = loop_rec.get("events") or []
+    total_steps = max(1, bars * steps_per_bar)
+    src_spb = max(1, int(loop_rec.get("steps_per_bar") or 16))
+    scale_scale_ratio = float(steps_per_bar) / float(src_spb)
+
+    low_midi, high_midi = (36, 55) if role == "bass" else (48, 76)
+    target_pool = build_scale_pool(key, scale, low_midi=low_midi, high_midi=high_midi)
+    src_root_pc = NOTE_OFFSETS.get(str(loop_rec.get("root_note") or key).strip().upper(), NOTE_OFFSETS.get(key.strip().upper(), 5))
+    dst_root_pc = NOTE_OFFSETS.get(key.strip().upper(), 5)
+    semitone_shift = (dst_root_pc - src_root_pc) % 12
+    if semitone_shift > 6:
+        semitone_shift -= 12
+
+    steps: list[dict[str, Any]] = []
+    notes: list[dict[str, Any]] = []
+    seen_steps: set[int] = set()
+
+    for ev in raw_events:
+        try:
+            src_step = float(ev.get("step", 0.0))
+        except Exception:
+            continue
+        mapped_step = int(round(src_step * scale_scale_ratio)) % total_steps
+        vel_raw = float(ev.get("velocity", 96))
+        vel = round(max(0.25, min(0.99, vel_raw / 127.0)), 2)
+        dur_steps = max(0.25, float(ev.get("duration_steps", 0.5)) * scale_scale_ratio)
+
+        if mapped_step not in seen_steps:
+            seen_steps.add(mapped_step)
+            steps.append({
+                "step": mapped_step,
+                "gate": True,
+                "velocity": vel,
+                "accent": vel >= 0.84,
+            })
+
+        note_raw = ev.get("note")
+        if is_pitched and note_raw is not None:
+            midi_val = int(note_raw) + semitone_shift
+            if target_pool:
+                midi_val = min(target_pool, key=lambda m: abs(m - midi_val))
+            midi_val = max(24, min(108, midi_val))
+            tick = mapped_step * ticks_per_step
+            dur_ticks = max(ticks_per_step // 2, int(round(dur_steps * ticks_per_step)))
+            if role == "dub_chord":
+                for voice_idx, iv in enumerate([0, 3, 7]):
+                    v_midi = max(24, min(108, midi_val + iv))
+                    notes.append({
+                        "tick": tick,
+                        "duration_ticks": max(ticks_per_step, dur_ticks),
+                        "midi": v_midi,
+                        "velocity": round(max(0.3, vel - voice_idx * 0.05), 2),
+                    })
+            else:
+                notes.append({
+                    "tick": tick,
+                    "duration_ticks": dur_ticks,
+                    "midi": midi_val,
+                    "velocity": vel,
+                })
+
+    steps.sort(key=lambda s: int(s["step"]))
+    notes.sort(key=lambda n: (int(n["tick"]), int(n["midi"])))
+    return steps, notes
+
+
 def _generate_single_candidate(
     idx: int,
     seed: int,
@@ -342,12 +466,43 @@ def _generate_single_candidate(
         role=role,
     )
 
-    sig_tag = f"{role}/{template_key}+euclid"
+    style_hint = str(project.get("style") or project.get("genre") or "").strip().lower() or None
+    bpm_val = float(project.get("bpm") or 126.0)
+    db_path_obj = Path(str(context.get("db_path") or DEFAULT_DB_PATH))
+    picked_loop = _select_db_loop(
+        db_path=db_path_obj,
+        style=style_hint,
+        role=role,
+        bpm=bpm_val,
+        idx=idx,
+    )
+    loop_bonus = 0.0
+    if picked_loop is not None:
+        loop_steps, loop_notes = _map_loop_events_to_pattern(
+            picked_loop,
+            bars=bars,
+            steps_per_bar=steps_per_bar,
+            ticks_per_step=ticks_per_step,
+            key=key,
+            scale=scale,
+            role=role,
+            is_pitched=is_pitched,
+        )
+        if loop_steps:
+            steps = loop_steps
+            notes = loop_notes
+            loop_bonus = 0.04
+
+    sig_tag = (
+        f"loop:{picked_loop['id']}:{picked_loop['name']}"
+        if picked_loop is not None
+        else f"{role}/{template_key}+euclid"
+    )
     pattern_sig = f"{role}:{sig_tag}"
     score_entry = (learned_scores or {}).get(pattern_sig) or {}
     learned_bias = max(-0.20, min(0.20, float(score_entry.get("weight_bias", 0.0) or 0.0)))
 
-    base_score = 0.90 - idx * 0.03 + rng.uniform(-0.015, 0.015)
+    base_score = 0.90 - idx * 0.03 + rng.uniform(-0.015, 0.015) + loop_bonus
     score = round(max(0.1, min(0.99, base_score + learned_bias)), 3)
     bias_suffix = f", bias={learned_bias:+.3f}" if abs(learned_bias) >= 0.001 else ""
     summary = (
@@ -360,6 +515,7 @@ def _generate_single_candidate(
         "score": score,
         "seed": int(seed) + idx,
         "summary": summary,
+        "source_loop_id": picked_loop["id"] if picked_loop is not None else None,
         "pattern": {
             "bars": bars,
             "steps_per_bar": steps_per_bar,

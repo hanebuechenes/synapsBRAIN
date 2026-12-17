@@ -1,0 +1,16 @@
+{
+  "role_presets": {
+    "kick": { "pulses": 4, "steps": 16, "rotation": 0 },
+    "hat": { "pulses": 7, "steps": 16, "rotation": 2 },
+    "snare": { "pulses": 3, "steps": 16, "rotation": 4 },
+    "perc": { "pulses": 5, "steps": 16, "rotation": 1 },
+    "bass": { "pulses": 5, "steps": 16, "rotation": 0 },
+    "dub_chord": { "pulses": 3, "steps": 16, "rotation": 2 },
+    "melody": { "pulses": 5, "steps": 16, "rotation": 3 }
+  },
+  "polyrhythm_ratios": [
+    [3, 4],
+    [5, 4],
+    [7, 8]
+  ]
+}

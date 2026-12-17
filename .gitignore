@@ -6,3 +6,6 @@ data/*.db-wal
 data/*.db-shm
 data/eval_wavs/
 data/*.db*
+*.db
+*.db-*
+data/backups/
