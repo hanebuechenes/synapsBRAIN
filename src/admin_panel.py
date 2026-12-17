@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 from feature_tensor_tagger import generate_style_and_feeling_tags
 from module_registry import ModuleRegistry
+from loop_analyzer import ALL_STYLES, analyze_symbolic_loop, save_loop
 
 DEFAULT_DB_PATH = Path("/opt/synapsBrain/data/synaps_brain.db")
 DEFAULT_CONFIG_PATH = Path("/opt/synapsBrain/data/admin_config.json")
@@ -257,6 +258,180 @@ class BrainAdminBackend:
         }
 
 
+
+    def _curation_state_path(self) -> Path:
+        return Path(self.db_path).resolve().parent / "last_loop_curation.json"
+
+    def get_curation_status(self) -> dict[str, Any]:
+        sp = self._curation_state_path()
+        last_run: dict[str, Any] = {}
+        if sp.exists():
+            try:
+                data = json.loads(sp.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    last_run = data
+            except Exception:
+                last_run = {}
+        return {
+            "last_run": last_run,
+            "defaults": {
+                "min_per_bucket": 3,
+                "prune_low_energy_below": 0.08,
+                "max_generated_per_cycle": 6,
+            },
+        }
+
+    def run_manual_curation(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        body = payload or {}
+        min_per_bucket = max(1, min(20, int(body.get("min_per_bucket", 3) or 3)))
+        prune_low = max(
+            0.0,
+            min(0.9, float(body.get("prune_low_energy_below", 0.08) if body.get("prune_low_energy_below") is not None else 0.08)),
+        )
+        max_gen = max(0, min(50, int(body.get("max_generated_per_cycle", 6) or 6)))
+        res = curate_loops_cycle(
+            db_path=self.db_path,
+            min_per_bucket=min_per_bucket,
+            prune_low_energy_below=prune_low,
+            max_generated_per_cycle=max_gen,
+        )
+        record = {
+            "ts": time.time(),
+            "reanalyzed": int(res.get("reanalyzed", 0) or 0),
+            "deduped": int(res.get("deduped", 0) or 0),
+            "pruned": int(res.get("pruned", 0) or 0),
+            "generated": int(res.get("generated", 0) or 0),
+            "min_per_bucket": min_per_bucket,
+            "max_generated_per_cycle": max_gen,
+        }
+        sp = self._curation_state_path()
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        sp.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        return {"ok": True, "curation": record, "loops_overview": self.get_loops_overview(limit=40)}
+
+    def get_loops_overview(self, style: str = "", loop_type: str = "", limit: int = 50) -> dict[str, Any]:
+        type_counts: Counter[str] = Counter()
+        style_counts: Counter[str] = Counter()
+        rows_out: list[dict[str, Any]] = []
+        total_loops = 0
+
+        if self.db_path.exists():
+            with self._connect_ro() as conn:
+                tables = self._table_names(conn)
+                if "loops" in tables:
+                    total_loops = int(conn.execute("SELECT COUNT(*) FROM loops").fetchone()[0])
+                    for r in conn.execute("SELECT loop_type, style FROM loops"):
+                        if r["loop_type"]:
+                            type_counts[str(r["loop_type"])] += 1
+                        if r["style"]:
+                            style_counts[str(r["style"])] += 1
+
+                    clauses: list[str] = []
+                    params: list[Any] = []
+                    if style.strip():
+                        clauses.append("LOWER(style) = LOWER(?)")
+                        params.append(style.strip())
+                    if loop_type.strip():
+                        clauses.append("LOWER(loop_type) = LOWER(?)")
+                        params.append(loop_type.strip())
+
+                    where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+                    sql = (
+                        f"SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, "
+                        f"energy_score, pattern_sig, payload_json, created_at "
+                        f"FROM loops {where_sql} ORDER BY id DESC LIMIT ?"
+                    )
+                    params.append(max(1, min(200, int(limit))))
+                    for r in conn.execute(sql, params):
+                        d = dict(r)
+                        step_density = None
+                        offbeat_ratio = None
+                        pitch_span = None
+                        note_count = None
+                        raw_p = d.pop("payload_json", None)
+                        if isinstance(raw_p, str) and raw_p.strip():
+                            try:
+                                pl = json.loads(raw_p)
+                                feat = pl.get("features") if isinstance(pl, dict) else {}
+                                if isinstance(feat, dict):
+                                    step_density = feat.get("step_density")
+                                    offbeat_ratio = feat.get("offbeat_ratio")
+                                    pitch_span = feat.get("pitch_span")
+                                    note_count = feat.get("note_count")
+                            except Exception:
+                                pass
+                        d["step_density"] = step_density
+                        d["offbeat_ratio"] = offbeat_ratio
+                        d["pitch_span"] = pitch_span
+                        d["note_count"] = note_count
+                        rows_out.append(d)
+
+        return {
+            "total_loops": total_loops,
+            "by_type": [{"loop_type": k, "count": v} for k, v in type_counts.most_common()],
+            "top_styles": [{"style": k, "count": v} for k, v in style_counts.most_common(12)],
+            "available_styles": ALL_STYLES,
+            "loops": rows_out,
+        }
+
+    def analyze_pattern_payload(self, body: dict[str, Any]) -> dict[str, Any]:
+        raw_events = body.get("events")
+        if isinstance(raw_events, str):
+            raw_events = json.loads(raw_events)
+        if not isinstance(raw_events, list) or not raw_events:
+            raise ValueError("events muss ein nicht-leeres JSON-Array sein.")
+
+        bpm = float(body.get("bpm", 126.0) or 126.0)
+        bars = max(1, min(32, int(body.get("bars", 2) or 2)))
+        steps_per_bar = max(4, min(64, int(body.get("steps_per_bar", 16) or 16)))
+        style_hint = str(body.get("style_hint") or "").strip() or None
+        role_hint = str(body.get("role_hint") or "").strip() or None
+        persist = bool(body.get("persist", False))
+        name = str(body.get("name") or f"admin_pat_{int(time.time())}").strip()
+
+        features, payload = analyze_symbolic_loop(
+            raw_events,
+            bpm=bpm,
+            bars=bars,
+            steps_per_bar=steps_per_bar,
+            style_hint=style_hint,
+            role_hint=role_hint,
+        )
+        saved_loop: dict[str, Any] | None = None
+        if persist:
+            saved_loop = save_loop(
+                name=name,
+                events=raw_events,
+                db_path=self.db_path,
+                bpm=bpm,
+                bars=bars,
+                steps_per_bar=steps_per_bar,
+                style_hint=style_hint,
+                role_hint=role_hint,
+            )
+
+        return {
+            "features": {
+                "loop_type": features.loop_type,
+                "style": features.style,
+                "bpm": features.bpm,
+                "bars": features.bars,
+                "steps_per_bar": features.steps_per_bar,
+                "step_density": features.step_density,
+                "offbeat_ratio": features.offbeat_ratio,
+                "note_count": features.note_count,
+                "unique_pitches": features.unique_pitches,
+                "pitch_span": features.pitch_span,
+                "avg_velocity": features.avg_velocity,
+                "energy_score": features.energy_score,
+                "pattern_sig": features.pattern_sig,
+            },
+            "normalized_events": payload.get("events", []),
+            "saved": saved_loop is not None,
+            "loop": saved_loop,
+        }
+
+
 HTML_PAGE = """<!doctype html>
 <html lang="de">
 <head>
@@ -337,7 +512,122 @@ HTML_PAGE = """<!doctype html>
       </table>
     </section>
 
-    <section class="card">
+        <section class="card" id="patternAnalyzerCard">
+      <h3>Pattern- &amp; Loop-Analyse (synaps_brain.db)</h3>
+      <div id="loopStatsBox" style="margin-bottom:12px;"></div>
+      <div class="two-col" style="margin-bottom:14px;">
+        <div>
+          <div class="muted" style="margin-bottom:6px;">Live-Pattern-Analyzer (Events-JSON)</div>
+          <form id="patAnalyzeForm" onsubmit="runPatternAnalyze(event)" style="display:grid;gap:8px;">
+            <div class="row-form">
+              <label>BPM <input type="number" name="bpm" step="0.5" value="124.0" style="width:85px;" /></label>
+              <label>Bars <input type="number" name="bars" min="1" max="16" value="2" style="width:65px;" /></label>
+              <label>Steps/Bar <input type="number" name="steps_per_bar" min="4" max="64" value="16" style="width:80px;" /></label>
+              <label>Rolle-Hint
+                <select name="role_hint">
+                  <option value="">auto</option>
+                  <option value="rhythm">rhythm</option>
+                  <option value="bassline">bassline</option>
+                  <option value="melody">melody</option>
+                  <option value="chord_stab">chord_stab</option>
+                </select>
+              </label>
+              <label>Stil-Hint <input type="text" name="style_hint" value="dub_techno" style="width:130px;" /></label>
+            </div>
+            <textarea name="events_json" rows="5" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font-family:inherit;font-size:12px;">[{"step":0,"note":41,"velocity":104,"duration_steps":0.75},{"step":3,"note":44,"velocity":92,"duration_steps":0.5},{"step":6,"note":46,"velocity":98,"duration_steps":0.75},{"step":10,"note":41,"velocity":100,"duration_steps":0.5}]</textarea>
+            <div class="row-form">
+              <label>Name (bei Save) <input type="text" name="name" placeholder="dub_bass_live_01" style="width:170px;" /></label>
+              <label style="flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" name="persist" /> In DB speichern</label>
+              <button class="primary" type="submit">Analysieren</button>
+            </div>
+          </form>
+        </div>
+        <div>
+          <div class="muted" style="margin-bottom:6px;">Analyse-Ergebnis (LoopFeatures)</div>
+          <pre id="patAnalyzeResult" style="margin:0;min-height:155px;max-height:220px;overflow:auto;background:#101216;padding:10px;border-radius:6px;border:1px solid var(--line);font-size:12px;">Noch keine Pattern-Analyse ausgeführt.</pre>
+        </div>
+      </div>
+      <div class="row-form" style="margin-bottom:10px;">
+        <label>Filter Rolle
+          <select id="loopFilterType" onchange="refreshLoops()">
+            <option value="">alle</option>
+            <option value="rhythm">rhythm</option>
+            <option value="bassline">bassline</option>
+            <option value="melody">melody</option>
+            <option value="chord_stab">chord_stab</option>
+          </select>
+        </label>
+        <label>Filter Stil <input id="loopFilterStyle" type="text" placeholder="z.B. dub_techno" onkeydown="if(event.key==='Enter')refreshLoops()" style="width:150px;" /></label>
+        <button type="button" onclick="refreshLoops()">Loops filtern</button>
+      </div>
+      <div style="overflow:auto;max-height:280px;">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Typ</th><th>Stil</th><th>BPM</th><th>Energy</th><th>Density</th><th>Offbeat</th><th>Span</th><th>Signatur</th></tr></thead>
+          <tbody id="loopsBody"></tbody>
+</table>
+<div id="loop-curation-panel" style="margin:10px 0;padding:10px;border:1px solid #334155;border-radius:6px;background:#0f172a;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+  <div id="loop-curation-stats" style="font-size:13px;color:#cbd5e1;">
+    Kuration: <b>reanalyzed:</b> <span id="cur-reanalyzed">-</span> ·
+    <b>deduped:</b> <span id="cur-deduped">-</span> ·
+    <b>pruned:</b> <span id="cur-pruned">-</span> ·
+    <b>generated:</b> <span id="cur-generated">-</span> ·
+    <b>letzter Lauf:</b> <span id="cur-ts">noch keiner</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <button id="btn-curate-loops" type="button" onclick="triggerLoopCuration()" style="padding:6px 12px;border-radius:4px;border:1px solid #38bdf8;background:#0284c7;color:#fff;cursor:pointer;">Jetzt kuratieren</button>
+    <span id="curate-feedback" style="font-size:12px;color:#94a3b8;"></span>
+  </div>
+</div>
+<script>
+async function loadCurationStatus() {
+  try {
+    const r = await fetch('/api/loops/curation');
+    if (!r.ok) return;
+    const d = await r.json();
+    const lr = (d && d.last_run) || {};
+    const elR = document.getElementById('cur-reanalyzed');
+    const elD = document.getElementById('cur-deduped');
+    const elP = document.getElementById('cur-pruned');
+    const elG = document.getElementById('cur-generated');
+    const elT = document.getElementById('cur-ts');
+    if (elR) elR.textContent = lr.reanalyzed ?? 0;
+    if (elD) elD.textContent = lr.deduped ?? 0;
+    if (elP) elP.textContent = lr.pruned ?? 0;
+    if (elG) elG.textContent = lr.generated ?? 0;
+    if (elT) elT.textContent = lr.ts ? new Date(lr.ts * 1000).toLocaleString() : 'noch keiner';
+  } catch (e) {}
+}
+async function triggerLoopCuration() {
+  const btn = document.getElementById('btn-curate-loops');
+  const fb = document.getElementById('curate-feedback');
+  if (btn) btn.disabled = true;
+  if (fb) fb.textContent = 'Kuratiere...';
+  try {
+    const r = await fetch('/api/loops/curate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({max_generated_per_cycle: 6})
+    });
+    const d = await r.json();
+    await loadCurationStatus();
+    if (typeof loadLoops === 'function') {
+      await loadLoops();
+    }
+    if (fb) fb.textContent = r.ok ? 'Erledigt' : (d.error || 'Fehler');
+  } catch (e) {
+    if (fb) fb.textContent = 'Fehler beim Kuratieren';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+window.addEventListener('DOMContentLoaded', loadCurationStatus);
+</script>
+<table>
+        </table>
+      </div>
+    </section>
+
+<section class="card">
       <h3>Entdeckte .so-Module (dsp_module_registry)</h3>
       <table>
         <thead><tr><th>Modul</th><th>Runs</th><th>OK / Fail</th><th>Avg R</th><th>Best R</th><th>Status</th><th>Aktion</th></tr></thead>
@@ -408,7 +698,55 @@ HTML_PAGE = """<!doctype html>
       };
       await api('/api/config', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
       document.getElementById('cfgMsg').textContent = 'Konfiguration gespeichert.';
-      refreshAll();
+          async function refreshLoops() {
+      const ltype = encodeURIComponent(document.getElementById('loopFilterType')?.value || '');
+      const style = encodeURIComponent(document.getElementById('loopFilterStyle')?.value || '');
+      const data = await api(`/api/loops?loop_type=${ltype}&style=${style}&limit=40`);
+      const byTypeHtml = (data.by_type || []).map(x => `<span class="pill q-ok">${x.loop_type}: ${x.count}</span>`).join('');
+      const topStyleHtml = (data.top_styles || []).slice(0, 6).map(x => `<span class="pill">${x.style} (${x.count})</span>`).join('');
+      const statsEl = document.getElementById('loopStatsBox');
+      if (statsEl) {
+        statsEl.innerHTML = `<div style="margin-bottom:6px;"><strong>Loops gesamt: ${data.total_loops ?? 0}</strong> &nbsp; ${byTypeHtml}</div><div class="muted">Top-Stile: ${topStyleHtml || '-'}</div>`;
+      }
+      const bodyEl = document.getElementById('loopsBody');
+      if (bodyEl) {
+        const rows = data.loops || [];
+        bodyEl.innerHTML = rows.length
+          ? rows.map(lp => `<tr><td>${lp.id}</td><td><strong>${lp.name}</strong></td><td>${lp.loop_type || '-'}</td><td>${lp.style || '-'}</td><td>${Number(lp.bpm || 0).toFixed(1)}</td><td>${lp.energy_score != null ? Number(lp.energy_score).toFixed(3) : '-'}</td><td>${lp.step_density != null ? Number(lp.step_density).toFixed(2) : '-'}</td><td>${lp.offbeat_ratio != null ? Number(lp.offbeat_ratio).toFixed(2) : '-'}</td><td>${lp.pitch_span ?? '-'}</td><td class="muted">${lp.pattern_sig || '-'}</td></tr>`).join('')
+          : '<tr><td colspan="10" class="muted">Keine passenden Loops gefunden.</td></tr>';
+      }
+    }
+
+    async function runPatternAnalyze(ev) {
+      ev.preventDefault();
+      const f = ev.target;
+      const resEl = document.getElementById('patAnalyzeResult');
+      try {
+        const events = JSON.parse(f.events_json.value);
+        const payload = {
+          bpm: Number(f.bpm.value),
+          bars: Number(f.bars.value),
+          steps_per_bar: Number(f.steps_per_bar.value),
+          role_hint: f.role_hint.value || null,
+          style_hint: f.style_hint.value || null,
+          name: f.name.value || undefined,
+          persist: Boolean(f.persist.checked),
+          events,
+        };
+        const out = await api('/api/loops/analyze', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload),
+        });
+        if (resEl) resEl.textContent = JSON.stringify(out, null, 2);
+        if (out.saved) refreshLoops();
+      } catch (err) {
+        if (resEl) resEl.textContent = 'Fehler: ' + String(err);
+      }
+    }
+
+    refreshAll();
+    refreshLoops();
     }
 
     async function resyncModules() {
@@ -522,6 +860,11 @@ setInterval(refreshWorkerUI, 4000);
 """
 
 
+
+try:
+    from .self_play_learner import curate_loops_cycle
+except ImportError:
+    from self_play_learner import curate_loops_cycle
 
 def _init_worker_state(self) -> None:
     if not hasattr(self, "_worker_lock"):
@@ -913,6 +1256,13 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 self._send_json(200, backend.config)
             elif parsed.path == "/api/tags":
                 self._send_json(200, backend.get_tags_summary())
+            elif parsed.path == "/api/loops/curation":
+                self._send_json(200, backend.get_curation_status())
+            elif parsed.path == "/api/loops":
+                ltype = str((qs.get("loop_type") or [""])[0])
+                style = str((qs.get("style") or [""])[0])
+                limit = int((qs.get("limit") or ["40"])[0])
+                self._send_json(200, backend.get_loops_overview(style=style, loop_type=ltype, limit=limit))
             elif parsed.path == "/api/worker/status":
                 self._send_json(200, backend.get_worker_status())
             elif parsed.path == "/api/top-hits":
@@ -930,6 +1280,14 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
             if parsed.path == "/api/config":
                 updated = backend.save_config(body)
                 self._send_json(200, {"ok": True, "config": updated})
+            elif parsed.path == "/api/loops/analyze":
+                try:
+                    res = backend.analyze_pattern_payload(body)
+                    self._send_json(200, {"ok": True, **res})
+                except Exception as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+            elif parsed.path == "/api/loops/curate":
+                self._send_json(200, backend.run_manual_curation(body))
             elif parsed.path == "/api/resync":
                 res = backend.registry.sync_discovered(probe_params=bool(body.get("probe_params", False)))
                 self._send_json(200, {"ok": True, "sync": res})

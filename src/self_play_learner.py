@@ -29,6 +29,7 @@ from storage import BrainStorage
 from module_registry import ModuleRegistry
 from feature_tensor_tagger import extract_wide_tensor_and_features, generate_style_and_feeling_tags
 from track_planner import plan_track
+from loop_analyzer import ALL_STYLES, analyze_symbolic_loop, generate_and_save_loop, ensure_loops_schema
 
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "synaps_brain.db"
@@ -539,6 +540,196 @@ def compute_reward(metrics: dict[str, Any], role: str, goal_profile: str) -> flo
             score += 0.08
 
     return round(max(0.0, min(1.0, score)), 4)
+
+
+
+def _pattern_to_symbolic_events(pattern: dict[str, Any], ppqn: int = 96, steps_per_bar: int = 16) -> list[dict[str, Any]]:
+    notes = pattern.get("notes") or []
+    steps = pattern.get("steps") or []
+    ticks_per_step = max(1.0, float(ppqn * 4) / float(max(4, steps_per_bar)))
+    events: list[dict[str, Any]] = []
+    if isinstance(notes, list) and notes:
+        for n in notes:
+            if not isinstance(n, dict):
+                continue
+            tick = float(n.get("tick", 0) or 0)
+            dur_ticks = float(n.get("duration_ticks", ticks_per_step * 0.5) or (ticks_per_step * 0.5))
+            midi_val = int(n.get("midi", n.get("note", 48)) or 48)
+            vel_raw = float(n.get("velocity", 0.8) or 0.8)
+            vel_midi = int(max(1, min(127, vel_raw * 127.0 if vel_raw <= 1.0 else vel_raw)))
+            events.append({
+                "step": round(tick / ticks_per_step, 3),
+                "note": max(12, min(120, midi_val)),
+                "velocity": vel_midi,
+                "duration_steps": round(max(0.125, dur_ticks / ticks_per_step), 3),
+            })
+    elif isinstance(steps, list) and steps:
+        for st in steps:
+            if not isinstance(st, dict):
+                continue
+            step_idx = float(st.get("step", 0) or 0)
+            vel_raw = float(st.get("velocity", 0.8) or 0.8)
+            vel_midi = int(max(1, min(127, vel_raw * 127.0 if vel_raw <= 1.0 else vel_raw)))
+            events.append({
+                "step": round(step_idx, 3),
+                "note": int(st.get("note", 36) or 36),
+                "velocity": vel_midi,
+                "duration_steps": float(st.get("duration_steps", 0.5) or 0.5),
+            })
+    return events
+
+
+def passes_symbolic_precheck(
+    pattern: dict[str, Any],
+    role: str,
+    bpm: float,
+    ppqn: int = 96,
+) -> tuple[bool, str, dict[str, Any]]:
+    """Symbolischer/MIDI-Gate vor dem Audio-Render."""
+    bars = max(1, min(16, int(pattern.get("bars", 4) or 4)))
+    spb = max(4, min(64, int(pattern.get("steps_per_bar", 16) or 16)))
+    events = _pattern_to_symbolic_events(pattern, ppqn=ppqn, steps_per_bar=spb)
+    if not events:
+        return False, "empty_symbolic_events", {}
+
+    features, _ = analyze_symbolic_loop(
+        events,
+        bpm=bpm,
+        bars=bars,
+        steps_per_bar=spb,
+        role_hint=role,
+    )
+    meta = {
+        "loop_type": features.loop_type,
+        "style": features.style,
+        "step_density": features.step_density,
+        "offbeat_ratio": features.offbeat_ratio,
+        "pitch_span": features.pitch_span,
+        "energy_score": features.energy_score,
+        "pattern_sig": features.pattern_sig,
+    }
+    norm_role = (role or "").strip().lower()
+    if features.note_count <= 0:
+        return False, "zero_notes", meta
+    if features.step_density > 0.95:
+        return False, "excessive_density", meta
+    if norm_role in {"bass", "bassline", "melody"} and features.pitch_span == 0 and features.note_count > 4:
+        return False, "static_monotone_line", meta
+    return True, "ok", meta
+
+
+def curate_loops_cycle(
+    db_path: str | Path,
+    min_per_bucket: int = 3,
+    prune_low_energy_below: float = 0.08,
+    max_generated_per_cycle: int = 6,
+) -> dict[str, Any]:
+    """Re-analysiert Loops, entfernt Duplikate/schwache Eintraege mit Mindestschutz und fuelt Luecken."""
+    import sqlite3
+
+    p_db = Path(db_path)
+    if not p_db.exists():
+        return {"skipped": "db_missing"}
+
+    reanalyzed = 0
+    deduped = 0
+    pruned = 0
+    generated = 0
+
+    conn = sqlite3.connect(str(p_db), timeout=15.0)
+    try:
+        ensure_loops_schema(conn)
+        rows = conn.execute(
+            "SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, energy_score, pattern_sig, payload_json "
+            "FROM loops ORDER BY id ASC"
+        ).fetchall()
+
+        bucket_counts: dict[tuple[str, str], int] = {}
+        seen_sigs: set[str] = set()
+        candidates_to_delete: list[tuple[int, str, str, str]] = []
+
+        for row_id, name, ltype, style, bpm, bars, spb, energy, sig, payload_raw in rows:
+            events: list[dict[str, Any]] = []
+            if isinstance(payload_raw, str) and payload_raw.strip():
+                try:
+                    pl = json.loads(payload_raw)
+                    if isinstance(pl, dict) and isinstance(pl.get("events"), list):
+                        events = pl["events"]
+                except Exception:
+                    events = []
+
+            if events:
+                feat, norm_pl = analyze_symbolic_loop(
+                    events,
+                    bpm=float(bpm or 126.0),
+                    bars=int(bars or 2),
+                    steps_per_bar=int(spb or 16),
+                    style_hint=str(style) if style else None,
+                    role_hint=str(ltype) if ltype else None,
+                )
+                new_sig = feat.pattern_sig
+                new_energy = float(feat.energy_score)
+                new_type = feat.loop_type
+                new_style = feat.style
+                if (new_sig != sig) or (abs(new_energy - float(energy or 0.0)) > 1e-4) or (new_type != ltype) or (new_style != style):
+                    conn.execute(
+                        "UPDATE loops SET loop_type=?, style=?, energy_score=?, pattern_sig=?, payload_json=? WHERE id=?",
+                        (new_type, new_style, new_energy, new_sig, json.dumps(norm_pl), int(row_id)),
+                    )
+                    reanalyzed += 1
+                ltype, style, energy, sig = new_type, new_style, new_energy, new_sig
+
+            b_key = (str(style or "deep_techno"), str(ltype or "bassline"))
+            bucket_counts[b_key] = bucket_counts.get(b_key, 0) + 1
+
+            if sig and sig in seen_sigs:
+                candidates_to_delete.append((int(row_id), b_key[0], b_key[1], "duplicate_sig"))
+            else:
+                if sig:
+                    seen_sigs.add(sig)
+                if float(energy or 0.0) < prune_low_energy_below:
+                    candidates_to_delete.append((int(row_id), b_key[0], b_key[1], "low_energy"))
+
+        for row_id, b_style, b_type, reason in candidates_to_delete:
+            b_key = (b_style, b_type)
+            if bucket_counts.get(b_key, 0) > max(1, int(min_per_bucket)):
+                conn.execute("DELETE FROM loops WHERE id=?", (row_id,))
+                bucket_counts[b_key] -= 1
+                if reason == "duplicate_sig":
+                    deduped += 1
+                else:
+                    pruned += 1
+
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Luecken bei Kernstilen/-rollen auffuellen
+    core_styles = [s for s in ("dub_techno", "deep_techno", "minimal_hypnotic") if s in ALL_STYLES]
+    core_roles = ("rhythm", "bassline", "melody", "chord_stab")
+    for st_name in core_styles:
+        for rl_name in core_roles:
+            if generated >= max_generated_per_cycle:
+                break
+            cur_cnt = bucket_counts.get((st_name, rl_name), 0)
+            if cur_cnt < min_per_bucket:
+                generate_and_save_loop(
+                    name=f"auto_{st_name}_{rl_name}_{int(time.time())}_{generated}",
+                    style_hint=st_name,
+                    bpm=124.0 if st_name == "dub_techno" else 128.0,
+                    bars=2,
+                    steps_per_bar=16,
+                    db_path=p_db,
+                )
+                generated += 1
+                bucket_counts[(st_name, rl_name)] = cur_cnt + 1
+
+    return {
+        "reanalyzed": reanalyzed,
+        "deduped": deduped,
+        "pruned": pruned,
+        "generated": generated,
+    }
 
 
 def run_self_play_batch(
