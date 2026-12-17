@@ -749,7 +749,6 @@ window.addEventListener('DOMContentLoaded', loadCurationStatus);
 
     refreshAll();
     refreshLoops();
-    }
 
     async function resyncModules() {
       await api('/api/resync', { method: 'POST', body: '{}' });
