@@ -10,3 +10,4 @@ data/*.db*
 *.db-*
 data/backups/
 data/last_loop_curation.json
+*.wav
