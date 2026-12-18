@@ -1697,7 +1697,7 @@ def main() -> None:
         if getattr(args, "db", None):
             _pruned = prune_brain_decisions(args.db, _eff_keep_dec)
             if _pruned:
-                print(f"[pruning] brain_decisions bereinigt: -{_pruned} Zeilen (keep={_keep_dec})")
+                print(f"[pruning] brain_decisions bereinigt: -{_pruned} Zeilen (keep={_eff_keep_dec})")
 
 
 
