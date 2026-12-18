@@ -1,0 +1,52 @@
+{
+  "module_name": "sub_arp_plucked",
+  "display_name": "Sub Arp Plucked",
+  "roles": [
+    "melody"
+  ],
+  "dsp_type": "sub_pluck_arp",
+  "pattern_count": 50,
+  "target_metrics": {
+    "rms_lo": 0.08,
+    "rms_hi": 0.14,
+    "peak_hi": 0.78
+  },
+  "params": {
+    "cutoff_hz": {
+      "min": 180.0,
+      "max": 2200.0,
+      "default": 740.0,
+      "cv": true
+    },
+    "env_amount": {
+      "min": 0.1,
+      "max": 0.95,
+      "default": 0.58,
+      "cv": true
+    },
+    "decay_ms": {
+      "min": 45.0,
+      "max": 360.0,
+      "default": 135.0,
+      "cv": true
+    },
+    "glide_ms": {
+      "min": 0.0,
+      "max": 140.0,
+      "default": 28.0,
+      "cv": false
+    },
+    "drive_db": {
+      "min": 0.0,
+      "max": 12.0,
+      "default": 4.5,
+      "cv": true
+    },
+    "output_trim": {
+      "min": 0.2,
+      "max": 1.0,
+      "default": 0.65,
+      "cv": false
+    }
+  }
+}

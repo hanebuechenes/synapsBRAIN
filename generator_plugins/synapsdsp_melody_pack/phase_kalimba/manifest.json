@@ -1,0 +1,52 @@
+{
+  "module_name": "phase_kalimba",
+  "display_name": "Phase Kalimba",
+  "roles": [
+    "melody"
+  ],
+  "dsp_type": "phase_resonator",
+  "pattern_count": 50,
+  "target_metrics": {
+    "rms_lo": 0.08,
+    "rms_hi": 0.14,
+    "peak_hi": 0.78
+  },
+  "params": {
+    "phase_offset_deg": {
+      "min": 0.0,
+      "max": 180.0,
+      "default": 37.5,
+      "cv": true
+    },
+    "resonator_q": {
+      "min": 2.0,
+      "max": 18.0,
+      "default": 7.5,
+      "cv": true
+    },
+    "pluck_damp": {
+      "min": 0.15,
+      "max": 0.92,
+      "default": 0.56,
+      "cv": true
+    },
+    "low_cut_hz": {
+      "min": 90.0,
+      "max": 600.0,
+      "default": 165.0,
+      "cv": false
+    },
+    "echo_send": {
+      "min": 0.05,
+      "max": 0.7,
+      "default": 0.34,
+      "cv": true
+    },
+    "output_trim": {
+      "min": 0.2,
+      "max": 1.0,
+      "default": 0.64,
+      "cv": false
+    }
+  }
+}

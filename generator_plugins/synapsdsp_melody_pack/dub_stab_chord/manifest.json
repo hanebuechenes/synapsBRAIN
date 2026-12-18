@@ -1,0 +1,58 @@
+{
+  "module_name": "dub_stab_chord",
+  "display_name": "Dub Stab Chord",
+  "roles": [
+    "melody"
+  ],
+  "dsp_type": "chord_delay_synth",
+  "pattern_count": 50,
+  "target_metrics": {
+    "rms_lo": 0.08,
+    "rms_hi": 0.14,
+    "peak_hi": 0.78
+  },
+  "params": {
+    "cutoff_hz": {
+      "min": 280.0,
+      "max": 2600.0,
+      "default": 920.0,
+      "cv": true
+    },
+    "resonance": {
+      "min": 0.05,
+      "max": 0.75,
+      "default": 0.32,
+      "cv": true
+    },
+    "decay_ms": {
+      "min": 90.0,
+      "max": 680.0,
+      "default": 240.0,
+      "cv": true
+    },
+    "delay_feedback": {
+      "min": 0.15,
+      "max": 0.78,
+      "default": 0.52,
+      "cv": true
+    },
+    "stereo_spread": {
+      "min": 0.1,
+      "max": 1.0,
+      "default": 0.65,
+      "cv": false
+    },
+    "sub_mix": {
+      "min": 0.0,
+      "max": 0.6,
+      "default": 0.22,
+      "cv": false
+    },
+    "output_trim": {
+      "min": 0.2,
+      "max": 1.0,
+      "default": 0.62,
+      "cv": false
+    }
+  }
+}

@@ -1,0 +1,9150 @@
+{
+  "module_name": "dub_stab_chord",
+  "patterns": [
+    {
+      "id": "dub_stab_chord_p01",
+      "steps_per_bar": 16,
+      "swing": 0.073,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.708,
+          "ratchet": 1,
+          "cutoff_mod": 0.5
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.691
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.876,
+          "ratchet": 1,
+          "cutoff_mod": 0.854
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.913,
+          "ratchet": 2,
+          "cutoff_mod": 0.962
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.962
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.52,
+          "ratchet": 1,
+          "cutoff_mod": 0.854
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.691
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.5
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.309
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.858,
+          "ratchet": 1,
+          "cutoff_mod": 0.146
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.038
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.579,
+          "ratchet": 3,
+          "cutoff_mod": 0.038
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.492,
+          "ratchet": 3,
+          "cutoff_mod": 0.146
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.309
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p02",
+      "steps_per_bar": 16,
+      "swing": 0.103,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.671
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.838
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.521,
+          "ratchet": 1,
+          "cutoff_mod": 0.953
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.49,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.97
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.868
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.866,
+          "ratchet": 1,
+          "cutoff_mod": 0.711
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.521
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.329
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.162
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.728,
+          "ratchet": 1,
+          "cutoff_mod": 0.047
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.03
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.132
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.781,
+          "ratchet": 1,
+          "cutoff_mod": 0.289
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.489,
+          "ratchet": 1,
+          "cutoff_mod": 0.479
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p03",
+      "steps_per_bar": 16,
+      "swing": 0.074,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.822
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.944
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.744,
+          "ratchet": 1,
+          "cutoff_mod": 0.998
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.977
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.882
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.73
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.722,
+          "ratchet": 1,
+          "cutoff_mod": 0.543
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.349
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.178
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.056
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.888,
+          "ratchet": 1,
+          "cutoff_mod": 0.002
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.023
+        },
+        {
+          "step": 12,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.621,
+          "ratchet": 1,
+          "cutoff_mod": 0.118
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.27
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.888,
+          "ratchet": 1,
+          "cutoff_mod": 0.457
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.512,
+          "ratchet": 1,
+          "cutoff_mod": 0.651
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p04",
+      "steps_per_bar": 16,
+      "swing": 0.003,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.934
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.996
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.622,
+          "ratchet": 1,
+          "cutoff_mod": 0.983
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.429,
+          "ratchet": 2,
+          "cutoff_mod": 0.896
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.749
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.894,
+          "ratchet": 1,
+          "cutoff_mod": 0.564
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.617,
+          "ratchet": 1,
+          "cutoff_mod": 0.369
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.195
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.066
+        },
+        {
+          "step": 9,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.879,
+          "ratchet": 1,
+          "cutoff_mod": 0.004
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.571,
+          "ratchet": 1,
+          "cutoff_mod": 0.017
+        },
+        {
+          "step": 11,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.469,
+          "ratchet": 1,
+          "cutoff_mod": 0.104
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.251
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.878,
+          "ratchet": 1,
+          "cutoff_mod": 0.436
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            4,
+            7,
+            12
+          ],
+          "velocity": 0.651,
+          "ratchet": 1,
+          "cutoff_mod": 0.631
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.805
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p05",
+      "steps_per_bar": 16,
+      "swing": 0.024,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.993
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.988
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.907,
+          "ratchet": 1,
+          "cutoff_mod": 0.909
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.767
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.585
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.39
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.562,
+          "ratchet": 1,
+          "cutoff_mod": 0.212
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.077
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.007
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.012
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.669,
+          "ratchet": 1,
+          "cutoff_mod": 0.091
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.233
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.415
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.61
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.75,
+          "ratchet": 1,
+          "cutoff_mod": 0.788
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.923
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p06",
+      "steps_per_bar": 16,
+      "swing": 0.087,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.992
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.92
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.437,
+          "ratchet": 1,
+          "cutoff_mod": 0.785
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.606
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.411
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.229
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.474,
+          "ratchet": 1,
+          "cutoff_mod": 0.089
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.011
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.008
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.08
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.867,
+          "ratchet": 1,
+          "cutoff_mod": 0.215
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.394
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.589
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.771
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.685,
+          "ratchet": 1,
+          "cutoff_mod": 0.911
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.989
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p07",
+      "steps_per_bar": 16,
+      "swing": 0.171,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.932
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.802
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.698,
+          "ratchet": 1,
+          "cutoff_mod": 0.627
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.548,
+          "ratchet": 1,
+          "cutoff_mod": 0.432
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.248
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.654,
+          "ratchet": 1,
+          "cutoff_mod": 0.102
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.618,
+          "ratchet": 2,
+          "cutoff_mod": 0.016
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.005
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.068
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.198
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.454,
+          "ratchet": 1,
+          "cutoff_mod": 0.373
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.568
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.752
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.875,
+          "ratchet": 1,
+          "cutoff_mod": 0.898
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.44,
+          "ratchet": 1,
+          "cutoff_mod": 0.984
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.995
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p08",
+      "steps_per_bar": 16,
+      "swing": 0.016,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.819
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.647
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.823,
+          "ratchet": 1,
+          "cutoff_mod": 0.453
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.266
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.115
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.022
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.601,
+          "ratchet": 1,
+          "cutoff_mod": 0.002
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.058
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.181
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.353
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.818,
+          "ratchet": 1,
+          "cutoff_mod": 0.547
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.734
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.885
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.978
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.859,
+          "ratchet": 1,
+          "cutoff_mod": 0.998
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.942
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p09",
+      "steps_per_bar": 16,
+      "swing": 0.145,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.667
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.474
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.505,
+          "ratchet": 1,
+          "cutoff_mod": 0.285
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.129
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.029
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.57,
+          "ratchet": 1,
+          "cutoff_mod": 0.048
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.165
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.333
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.526
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.654,
+          "ratchet": 1,
+          "cutoff_mod": 0.715
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.871
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.971
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.878,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.704,
+          "ratchet": 1,
+          "cutoff_mod": 0.952
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.835
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p10",
+      "steps_per_bar": 16,
+      "swing": 0.099,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.496
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.305
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.636,
+          "ratchet": 1,
+          "cutoff_mod": 0.143
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.424,
+          "ratchet": 1,
+          "cutoff_mod": 0.036
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.795,
+          "ratchet": 1,
+          "cutoff_mod": 0.04
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.52,
+          "ratchet": 1,
+          "cutoff_mod": 0.149
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.313
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.504
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.695
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.902,
+          "ratchet": 1,
+          "cutoff_mod": 0.857
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.964
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.437,
+          "ratchet": 1,
+          "cutoff_mod": 0.96
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.801,
+          "ratchet": 1,
+          "cutoff_mod": 0.851
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.687
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p11",
+      "steps_per_bar": 16,
+      "swing": 0.043,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.325
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.159
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.897,
+          "ratchet": 1,
+          "cutoff_mod": 0.045
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 4,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.534,
+          "ratchet": 1,
+          "cutoff_mod": 0.032
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.135
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.681,
+          "ratchet": 1,
+          "cutoff_mod": 0.293
+        },
+        {
+          "step": 7,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.421,
+          "ratchet": 1,
+          "cutoff_mod": 0.483
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.675
+        },
+        {
+          "step": 9,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.616,
+          "ratchet": 1,
+          "cutoff_mod": 0.841
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.748,
+          "ratchet": 1,
+          "cutoff_mod": 0.955
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.968
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.865
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.708,
+          "ratchet": 1,
+          "cutoff_mod": 0.707
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.517
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p12",
+      "steps_per_bar": 16,
+      "swing": 0.126,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.175
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.054
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.444,
+          "ratchet": 1,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.025
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.12
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.874,
+          "ratchet": 1,
+          "cutoff_mod": 0.274
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.538,
+          "ratchet": 1,
+          "cutoff_mod": 0.462
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.655
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.825
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.946
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.63,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.975
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.88
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.874,
+          "ratchet": 1,
+          "cutoff_mod": 0.726
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.886,
+          "ratchet": 1,
+          "cutoff_mod": 0.538
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.345
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p13",
+      "steps_per_bar": 16,
+      "swing": 0.033,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.064
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.004
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.466,
+          "ratchet": 1,
+          "cutoff_mod": 0.019
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.593,
+          "ratchet": 1,
+          "cutoff_mod": 0.107
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.255
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.44
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.672,
+          "ratchet": 1,
+          "cutoff_mod": 0.635
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.809
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.936
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.996
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.571,
+          "ratchet": 1,
+          "cutoff_mod": 0.981
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.893
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.745
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.792,
+          "ratchet": 1,
+          "cutoff_mod": 0.56
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.472,
+          "ratchet": 1,
+          "cutoff_mod": 0.365
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.571,
+          "ratchet": 1,
+          "cutoff_mod": 0.191
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p14",
+      "steps_per_bar": 16,
+      "swing": 0.132,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.007
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.013
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.834,
+          "ratchet": 1,
+          "cutoff_mod": 0.094
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.236
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.419
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.502,
+          "ratchet": 1,
+          "cutoff_mod": 0.614
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.545,
+          "ratchet": 1,
+          "cutoff_mod": 0.792
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.925
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.993
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.987
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.74,
+          "ratchet": 1,
+          "cutoff_mod": 0.906
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.764
+        },
+        {
+          "step": 12,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.502,
+          "ratchet": 1,
+          "cutoff_mod": 0.581
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.386
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.731,
+          "ratchet": 1,
+          "cutoff_mod": 0.208
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.485,
+          "ratchet": 1,
+          "cutoff_mod": 0.075
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p15",
+      "steps_per_bar": 16,
+      "swing": 0.076,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.009
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.082
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.421,
+          "ratchet": 1,
+          "cutoff_mod": 0.219
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.398
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.593
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.681,
+          "ratchet": 1,
+          "cutoff_mod": 0.774
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.531,
+          "ratchet": 3,
+          "cutoff_mod": 0.913
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.99
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.991
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.918
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.649,
+          "ratchet": 1,
+          "cutoff_mod": 0.781
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.602
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.407
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.226
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.422,
+          "ratchet": 1,
+          "cutoff_mod": 0.087
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.01
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p16",
+      "steps_per_bar": 16,
+      "swing": 0.156,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.893,
+          "ratchet": 1,
+          "cutoff_mod": 0.071
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.201
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.48,
+          "ratchet": 1,
+          "cutoff_mod": 0.377
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.627,
+          "ratchet": 1,
+          "cutoff_mod": 0.572
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.756
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.901
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.563,
+          "ratchet": 1,
+          "cutoff_mod": 0.985
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.995
+        },
+        {
+          "step": 8,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.725,
+          "ratchet": 1,
+          "cutoff_mod": 0.929
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.799
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.75,
+          "ratchet": 1,
+          "cutoff_mod": 0.623
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.428
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.244
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.462,
+          "ratchet": 1,
+          "cutoff_mod": 0.099
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.602,
+          "ratchet": 1,
+          "cutoff_mod": 0.015
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.005
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p17",
+      "steps_per_bar": 16,
+      "swing": 0.144,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.184
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.357
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.5,
+          "ratchet": 1,
+          "cutoff_mod": 0.551
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.737
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.888
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.979
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.841,
+          "ratchet": 1,
+          "cutoff_mod": 0.997
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.94
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.816
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.643
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.755,
+          "ratchet": 1,
+          "cutoff_mod": 0.449
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.263
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.112
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.021
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            5
+          ],
+          "velocity": 0.575,
+          "ratchet": 1,
+          "cutoff_mod": 0.003
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.06
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p18",
+      "steps_per_bar": 16,
+      "swing": 0.121,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.336
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.53
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.788,
+          "ratchet": 1,
+          "cutoff_mod": 0.718
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.874
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.973
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.868,
+          "ratchet": 2,
+          "cutoff_mod": 0.95
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.832
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.664
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.47
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.519,
+          "ratchet": 1,
+          "cutoff_mod": 0.282
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.126
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.027
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.663,
+          "ratchet": 1,
+          "cutoff_mod": 0.05
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.168
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p19",
+      "steps_per_bar": 16,
+      "swing": 0.013,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.508
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.699
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.689,
+          "ratchet": 1,
+          "cutoff_mod": 0.859
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.464,
+          "ratchet": 1,
+          "cutoff_mod": 0.965
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.959
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.851,
+          "ratchet": 1,
+          "cutoff_mod": 0.848
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.684
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.492
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.301
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.799,
+          "ratchet": 1,
+          "cutoff_mod": 0.141
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.035
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.508,
+          "ratchet": 1,
+          "cutoff_mod": 0.041
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.838,
+          "ratchet": 1,
+          "cutoff_mod": 0.152
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.316
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p20",
+      "steps_per_bar": 16,
+      "swing": 0.072,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.679
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.844
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.845,
+          "ratchet": 1,
+          "cutoff_mod": 0.957
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.967
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.863
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.868,
+          "ratchet": 1,
+          "cutoff_mod": 0.703
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.513
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.321
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.156
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.853,
+          "ratchet": 1,
+          "cutoff_mod": 0.043
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.033
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.137
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.527,
+          "ratchet": 1,
+          "cutoff_mod": 0.297
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.487
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p21",
+      "steps_per_bar": 16,
+      "swing": 0.063,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.828
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.948
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.667,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.974
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.877
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.723
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.761,
+          "ratchet": 1,
+          "cutoff_mod": 0.534
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.341
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.172
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.052
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.601,
+          "ratchet": 2,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.026
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.123
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.277
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.448,
+          "ratchet": 1,
+          "cutoff_mod": 0.466
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.659
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p22",
+      "steps_per_bar": 16,
+      "swing": 0.142,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.938
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.997
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.658,
+          "ratchet": 1,
+          "cutoff_mod": 0.98
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.497,
+          "ratchet": 1,
+          "cutoff_mod": 0.891
+        },
+        {
+          "step": 4,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.428,
+          "ratchet": 1,
+          "cutoff_mod": 0.741
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.556
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.856,
+          "ratchet": 1,
+          "cutoff_mod": 0.361
+        },
+        {
+          "step": 7,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.763,
+          "ratchet": 1,
+          "cutoff_mod": 0.188
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.062
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.003
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.713,
+          "ratchet": 1,
+          "cutoff_mod": 0.02
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.109
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.259
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.646,
+          "ratchet": 1,
+          "cutoff_mod": 0.444
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.688,
+          "ratchet": 1,
+          "cutoff_mod": 0.639
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.812
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p23",
+      "steps_per_bar": 16,
+      "swing": 0.113,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.994
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.986
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.904,
+          "ratchet": 2,
+          "cutoff_mod": 0.904
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.76
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.577
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.382
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.818,
+          "ratchet": 1,
+          "cutoff_mod": 0.205
+        },
+        {
+          "step": 7,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.714,
+          "ratchet": 1,
+          "cutoff_mod": 0.073
+        },
+        {
+          "step": 8,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.642,
+          "ratchet": 1,
+          "cutoff_mod": 0.006
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.014
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.617,
+          "ratchet": 1,
+          "cutoff_mod": 0.096
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.24
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.423
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.618
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.431,
+          "ratchet": 1,
+          "cutoff_mod": 0.795
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "velocity": 0.636,
+          "ratchet": 1,
+          "cutoff_mod": 0.927
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p24",
+      "steps_per_bar": 16,
+      "swing": 0.162,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.99
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.916
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.738,
+          "ratchet": 1,
+          "cutoff_mod": 0.778
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.598
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.403
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.222
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.64,
+          "ratchet": 1,
+          "cutoff_mod": 0.084
+        },
+        {
+          "step": 7,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.44,
+          "ratchet": 1,
+          "cutoff_mod": 0.01
+        },
+        {
+          "step": 8,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.488,
+          "ratchet": 1,
+          "cutoff_mod": 0.01
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.084
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.727,
+          "ratchet": 1,
+          "cutoff_mod": 0.222
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.402
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.597
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.778
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.895,
+          "ratchet": 2,
+          "cutoff_mod": 0.916
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.99
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p25",
+      "steps_per_bar": 16,
+      "swing": 0.057,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.927
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.795
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.446,
+          "ratchet": 1,
+          "cutoff_mod": 0.619
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.843,
+          "ratchet": 1,
+          "cutoff_mod": 0.424
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.24
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.842,
+          "ratchet": 1,
+          "cutoff_mod": 0.097
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.574,
+          "ratchet": 1,
+          "cutoff_mod": 0.014
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.006
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.073
+        },
+        {
+          "step": 9,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.686,
+          "ratchet": 1,
+          "cutoff_mod": 0.205
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.548,
+          "ratchet": 1,
+          "cutoff_mod": 0.381
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.576
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.76
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.544,
+          "ratchet": 1,
+          "cutoff_mod": 0.903
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.758,
+          "ratchet": 1,
+          "cutoff_mod": 0.986
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.994
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p26",
+      "steps_per_bar": 16,
+      "swing": 0.018,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.812
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.639
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.634,
+          "ratchet": 1,
+          "cutoff_mod": 0.445
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.617,
+          "ratchet": 1,
+          "cutoff_mod": 0.259
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.11
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.02
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.573,
+          "ratchet": 1,
+          "cutoff_mod": 0.003
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.062
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.188
+        },
+        {
+          "step": 9,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.845,
+          "ratchet": 1,
+          "cutoff_mod": 0.361
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.743,
+          "ratchet": 1,
+          "cutoff_mod": 0.555
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.741
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.89
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.98
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            19
+          ],
+          "velocity": 0.545,
+          "ratchet": 1,
+          "cutoff_mod": 0.997
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.938
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p27",
+      "steps_per_bar": 16,
+      "swing": 0.171,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.66
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.466
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.649,
+          "ratchet": 1,
+          "cutoff_mod": 0.278
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.123
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.026
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.425,
+          "ratchet": 1,
+          "cutoff_mod": 0.052
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.171
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.34
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.534
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.443,
+          "ratchet": 1,
+          "cutoff_mod": 0.722
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.877
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.974
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.559,
+          "ratchet": 1,
+          "cutoff_mod": 0.948
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.829
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p28",
+      "steps_per_bar": 16,
+      "swing": 0.071,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.864,
+          "ratchet": 1,
+          "cutoff_mod": 0.487
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.297
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.502,
+          "ratchet": 1,
+          "cutoff_mod": 0.138
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.544,
+          "ratchet": 1,
+          "cutoff_mod": 0.033
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.043
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.436,
+          "ratchet": 2,
+          "cutoff_mod": 0.155
+        },
+        {
+          "step": 7,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.802,
+          "ratchet": 1,
+          "cutoff_mod": 0.32
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.513
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.703
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.513,
+          "ratchet": 1,
+          "cutoff_mod": 0.862
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.967
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.562,
+          "ratchet": 1,
+          "cutoff_mod": 0.957
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.823,
+          "ratchet": 2,
+          "cutoff_mod": 0.845
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.68
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p29",
+      "steps_per_bar": 16,
+      "swing": 0.157,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.317
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.153
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.877,
+          "ratchet": 2,
+          "cutoff_mod": 0.041
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.035
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.14
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.726,
+          "ratchet": 1,
+          "cutoff_mod": 0.301
+        },
+        {
+          "step": 7,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.659,
+          "ratchet": 1,
+          "cutoff_mod": 0.491
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.683
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.847
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.702,
+          "ratchet": 1,
+          "cutoff_mod": 0.959
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.965
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.86
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.471,
+          "ratchet": 1,
+          "cutoff_mod": 0.699
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.509
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p30",
+      "steps_per_bar": 16,
+      "swing": 0.067,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.168
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.05
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.836,
+          "ratchet": 1,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.027
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.126
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.281
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.614,
+          "ratchet": 1,
+          "cutoff_mod": 0.47
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.663
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.832
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.95
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.814,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 11,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.693,
+          "ratchet": 1,
+          "cutoff_mod": 0.973
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.874
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.719
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            16
+          ],
+          "velocity": 0.562,
+          "ratchet": 1,
+          "cutoff_mod": 0.53
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.337
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p31",
+      "steps_per_bar": 16,
+      "swing": 0.176,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.06
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.003
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.699,
+          "ratchet": 1,
+          "cutoff_mod": 0.021
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.685,
+          "ratchet": 1,
+          "cutoff_mod": 0.112
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.262
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.449
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.919,
+          "ratchet": 1,
+          "cutoff_mod": 0.643
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.815
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.94
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.997
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.585,
+          "ratchet": 1,
+          "cutoff_mod": 0.979
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.888
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.738
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.636,
+          "ratchet": 1,
+          "cutoff_mod": 0.551
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            10,
+            12,
+            15
+          ],
+          "velocity": 0.472,
+          "ratchet": 1,
+          "cutoff_mod": 0.357
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.185
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p32",
+      "steps_per_bar": 16,
+      "swing": 0.139,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.005
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.015
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.905,
+          "ratchet": 1,
+          "cutoff_mod": 0.099
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.578,
+          "ratchet": 1,
+          "cutoff_mod": 0.244
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.427
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.622
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.662,
+          "ratchet": 1,
+          "cutoff_mod": 0.799
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.929
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.995
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.985
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.553,
+          "ratchet": 1,
+          "cutoff_mod": 0.901
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.756
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.573
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.378
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.759,
+          "ratchet": 1,
+          "cutoff_mod": 0.201
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.071
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p33",
+      "steps_per_bar": 16,
+      "swing": 0.12,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.01
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.087
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.468,
+          "ratchet": 1,
+          "cutoff_mod": 0.226
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.406
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.602
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.781
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.773,
+          "ratchet": 1,
+          "cutoff_mod": 0.918
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.991
+        },
+        {
+          "step": 8,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.551,
+          "ratchet": 1,
+          "cutoff_mod": 0.99
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.913
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.521,
+          "ratchet": 1,
+          "cutoff_mod": 0.774
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.594
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.398
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.219
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.653,
+          "ratchet": 1,
+          "cutoff_mod": 0.082
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.83,
+          "ratchet": 1,
+          "cutoff_mod": 0.009
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p34",
+      "steps_per_bar": 16,
+      "swing": 0.15,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.075
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.208
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            9
+          ],
+          "velocity": 0.565,
+          "ratchet": 2,
+          "cutoff_mod": 0.386
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            9
+          ],
+          "velocity": 0.69,
+          "ratchet": 1,
+          "cutoff_mod": 0.581
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.763
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.906
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            9
+          ],
+          "velocity": 0.587,
+          "ratchet": 1,
+          "cutoff_mod": 0.987
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.993
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.925
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.792
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            9
+          ],
+          "velocity": 0.471,
+          "ratchet": 1,
+          "cutoff_mod": 0.614
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.419
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.237
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            9
+          ],
+          "velocity": 0.734,
+          "ratchet": 1,
+          "cutoff_mod": 0.094
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            -2,
+            2,
+            9
+          ],
+          "velocity": 0.446,
+          "ratchet": 1,
+          "cutoff_mod": 0.013
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.007
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p35",
+      "steps_per_bar": 16,
+      "swing": 0.081,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.191
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.365
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.459,
+          "ratchet": 1,
+          "cutoff_mod": 0.559
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.745
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.893
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.981
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.512,
+          "ratchet": 1,
+          "cutoff_mod": 0.996
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.936
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.809
+        },
+        {
+          "step": 9,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.734,
+          "ratchet": 1,
+          "cutoff_mod": 0.635
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.864,
+          "ratchet": 1,
+          "cutoff_mod": 0.441
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.255
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.107
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.019
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.712,
+          "ratchet": 1,
+          "cutoff_mod": 0.004
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.064
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p36",
+      "steps_per_bar": 16,
+      "swing": 0.13,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.344
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.538
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.702,
+          "ratchet": 1,
+          "cutoff_mod": 0.726
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.879
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.975
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.742,
+          "ratchet": 1,
+          "cutoff_mod": 0.946
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.826
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.656
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.462
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.818,
+          "ratchet": 1,
+          "cutoff_mod": 0.274
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.121
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.025
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.581,
+          "ratchet": 1,
+          "cutoff_mod": 0.054
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.174
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p37",
+      "steps_per_bar": 16,
+      "swing": 0.012,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.517
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.707
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.906,
+          "ratchet": 1,
+          "cutoff_mod": 0.865
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.727,
+          "ratchet": 1,
+          "cutoff_mod": 0.968
+        },
+        {
+          "step": 4,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.596,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.527,
+          "ratchet": 1,
+          "cutoff_mod": 0.955
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.711,
+          "ratchet": 1,
+          "cutoff_mod": 0.841
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.676
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.483
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.293
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.686,
+          "ratchet": 1,
+          "cutoff_mod": 0.135
+        },
+        {
+          "step": 11,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.431,
+          "ratchet": 1,
+          "cutoff_mod": 0.032
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.778,
+          "ratchet": 1,
+          "cutoff_mod": 0.045
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            8,
+            12,
+            15
+          ],
+          "velocity": 0.719,
+          "ratchet": 1,
+          "cutoff_mod": 0.159
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.324
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p38",
+      "steps_per_bar": 16,
+      "swing": 0.116,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.687
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.85
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.72,
+          "ratchet": 1,
+          "cutoff_mod": 0.96
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.58,
+          "ratchet": 2,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.964
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.857
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.574,
+          "ratchet": 1,
+          "cutoff_mod": 0.696
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.505
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.313
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.15
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.69,
+          "ratchet": 1,
+          "cutoff_mod": 0.04
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.036
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.143
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.917,
+          "ratchet": 1,
+          "cutoff_mod": 0.304
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.495
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p39",
+      "steps_per_bar": 16,
+      "swing": 0.088,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.835
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.951
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.739,
+          "ratchet": 1,
+          "cutoff_mod": 0.999
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.971
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.871
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.66,
+          "ratchet": 1,
+          "cutoff_mod": 0.715
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.577,
+          "ratchet": 1,
+          "cutoff_mod": 0.526
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.333
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.165
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.049
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.466,
+          "ratchet": 1,
+          "cutoff_mod": 0.001
+        },
+        {
+          "step": 11,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.649,
+          "ratchet": 1,
+          "cutoff_mod": 0.029
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.129
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.285
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.916,
+          "ratchet": 1,
+          "cutoff_mod": 0.474
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.579,
+          "ratchet": 1,
+          "cutoff_mod": 0.667
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p40",
+      "steps_per_bar": 16,
+      "swing": 0.169,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.942
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.998
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.64,
+          "ratchet": 1,
+          "cutoff_mod": 0.978
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.857,
+          "ratchet": 1,
+          "cutoff_mod": 0.885
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.734
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.547
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.898,
+          "ratchet": 3,
+          "cutoff_mod": 0.353
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.181
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.058
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.002
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.574,
+          "ratchet": 1,
+          "cutoff_mod": 0.022
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.115
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.266
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.618,
+          "ratchet": 1,
+          "cutoff_mod": 0.453
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            5,
+            12,
+            15,
+            20
+          ],
+          "velocity": 0.58,
+          "ratchet": 1,
+          "cutoff_mod": 0.647
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.819
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p41",
+      "steps_per_bar": 16,
+      "swing": 0.052,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.995
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.984
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.447,
+          "ratchet": 1,
+          "cutoff_mod": 0.899
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.753
+        },
+        {
+          "step": 4,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.52,
+          "ratchet": 1,
+          "cutoff_mod": 0.568
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.374
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.777,
+          "ratchet": 1,
+          "cutoff_mod": 0.198
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.069
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.005
+        },
+        {
+          "step": 9,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.58,
+          "ratchet": 1,
+          "cutoff_mod": 0.016
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.672,
+          "ratchet": 1,
+          "cutoff_mod": 0.101
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.247
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.432
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.626
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.64,
+          "ratchet": 3,
+          "cutoff_mod": 0.802
+        },
+        {
+          "step": 15,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            10
+          ],
+          "velocity": 0.698,
+          "ratchet": 1,
+          "cutoff_mod": 0.931
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p42",
+      "steps_per_bar": 16,
+      "swing": 0.153,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.989
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.911
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.547,
+          "ratchet": 1,
+          "cutoff_mod": 0.771
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.658,
+          "ratchet": 1,
+          "cutoff_mod": 0.589
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.394
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.215
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.808,
+          "ratchet": 3,
+          "cutoff_mod": 0.08
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.008
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.011
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.089
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.596,
+          "ratchet": 1,
+          "cutoff_mod": 0.229
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.411
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.606
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.785
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.711,
+          "ratchet": 1,
+          "cutoff_mod": 0.92
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.992
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p43",
+      "steps_per_bar": 16,
+      "swing": 0.115,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.468,
+          "ratchet": 3,
+          "cutoff_mod": 0.923
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.789
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.684,
+          "ratchet": 1,
+          "cutoff_mod": 0.61
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.609,
+          "ratchet": 2,
+          "cutoff_mod": 0.415
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.233
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.092
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.916,
+          "ratchet": 1,
+          "cutoff_mod": 0.012
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.007
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.077
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.211
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.548,
+          "ratchet": 1,
+          "cutoff_mod": 0.39
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.585
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.767
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.862,
+          "ratchet": 1,
+          "cutoff_mod": 0.908
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            0,
+            2,
+            5
+          ],
+          "velocity": 0.47,
+          "ratchet": 1,
+          "cutoff_mod": 0.988
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.993
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p44",
+      "steps_per_bar": 16,
+      "swing": 0.006,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.806
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.631
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.544,
+          "ratchet": 1,
+          "cutoff_mod": 0.436
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.252
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.104
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.873,
+          "ratchet": 1,
+          "cutoff_mod": 0.017
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.472,
+          "ratchet": 1,
+          "cutoff_mod": 0.004
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.066
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.194
+        },
+        {
+          "step": 9,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.87,
+          "ratchet": 1,
+          "cutoff_mod": 0.369
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.722,
+          "ratchet": 1,
+          "cutoff_mod": 0.564
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.748
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.896
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.983
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -5,
+            2,
+            5,
+            10
+          ],
+          "velocity": 0.456,
+          "ratchet": 1,
+          "cutoff_mod": 0.996
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.934
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p45",
+      "steps_per_bar": 16,
+      "swing": 0.033,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.652
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.458
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.722,
+          "ratchet": 1,
+          "cutoff_mod": 0.27
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.118
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.024
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.002
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.615,
+          "ratchet": 1,
+          "cutoff_mod": 0.056
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.178
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.348
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.542
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.529,
+          "ratchet": 1,
+          "cutoff_mod": 0.73
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.882
+        },
+        {
+          "step": 12,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.783,
+          "ratchet": 1,
+          "cutoff_mod": 0.976
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.998
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.765,
+          "ratchet": 1,
+          "cutoff_mod": 0.944
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.822
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p46",
+      "steps_per_bar": 16,
+      "swing": 0.031,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.479
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.289
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.593,
+          "ratchet": 1,
+          "cutoff_mod": 0.132
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.908,
+          "ratchet": 1,
+          "cutoff_mod": 0.03
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 5,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.613,
+          "ratchet": 1,
+          "cutoff_mod": 0.047
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.88,
+          "ratchet": 1,
+          "cutoff_mod": 0.162
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.328
+        },
+        {
+          "step": 8,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.586,
+          "ratchet": 1,
+          "cutoff_mod": 0.521
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.711
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.636,
+          "ratchet": 1,
+          "cutoff_mod": 0.868
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.97
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.824,
+          "ratchet": 1,
+          "cutoff_mod": 0.953
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            0,
+            4,
+            11
+          ],
+          "velocity": 0.523,
+          "ratchet": 2,
+          "cutoff_mod": 0.838
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.672
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p47",
+      "steps_per_bar": 16,
+      "swing": 0.061,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.309
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.147
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.553,
+          "ratchet": 1,
+          "cutoff_mod": 0.038
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 4,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.634,
+          "ratchet": 1,
+          "cutoff_mod": 0.038
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.146
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.731,
+          "ratchet": 1,
+          "cutoff_mod": 0.308
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.5
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.691
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.853
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.577,
+          "ratchet": 3,
+          "cutoff_mod": 0.962
+        },
+        {
+          "step": 11,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.575,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.962
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.854
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            -3,
+            2,
+            4,
+            7
+          ],
+          "velocity": 0.646,
+          "ratchet": 3,
+          "cutoff_mod": 0.692
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.5
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p48",
+      "steps_per_bar": 16,
+      "swing": 0.133,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.162
+        },
+        {
+          "step": 1,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.692,
+          "ratchet": 1,
+          "cutoff_mod": 0.047
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.774,
+          "ratchet": 1,
+          "cutoff_mod": 0.0
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.03
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.131
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.289
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.549,
+          "ratchet": 1,
+          "cutoff_mod": 0.478
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.671
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.838
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.953
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.807,
+          "ratchet": 1,
+          "cutoff_mod": 1.0
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.97
+        },
+        {
+          "step": 12,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.707,
+          "ratchet": 1,
+          "cutoff_mod": 0.869
+        },
+        {
+          "step": 13,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.711
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            9,
+            12,
+            17
+          ],
+          "velocity": 0.606,
+          "ratchet": 1,
+          "cutoff_mod": 0.522
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.329
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p49",
+      "steps_per_bar": 16,
+      "swing": 0.095,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.056
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.002
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.749,
+          "ratchet": 1,
+          "cutoff_mod": 0.023
+        },
+        {
+          "step": 3,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.728,
+          "ratchet": 1,
+          "cutoff_mod": 0.117
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.27
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.457
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.788,
+          "ratchet": 1,
+          "cutoff_mod": 0.651
+        },
+        {
+          "step": 7,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.822
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.944
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.998
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.807,
+          "ratchet": 1,
+          "cutoff_mod": 0.977
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.883
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.73
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.496,
+          "ratchet": 1,
+          "cutoff_mod": 0.543
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            2,
+            5,
+            9,
+            12
+          ],
+          "velocity": 0.659,
+          "ratchet": 1,
+          "cutoff_mod": 0.349
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.178
+        }
+      ]
+    },
+    {
+      "id": "dub_stab_chord_p50",
+      "steps_per_bar": 16,
+      "swing": 0.092,
+      "accent_mask": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "step": 0,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.004
+        },
+        {
+          "step": 1,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.017
+        },
+        {
+          "step": 2,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.56,
+          "ratchet": 1,
+          "cutoff_mod": 0.104
+        },
+        {
+          "step": 3,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.251
+        },
+        {
+          "step": 4,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.436
+        },
+        {
+          "step": 5,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.63
+        },
+        {
+          "step": 6,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.523,
+          "ratchet": 1,
+          "cutoff_mod": 0.805
+        },
+        {
+          "step": 7,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.784,
+          "ratchet": 2,
+          "cutoff_mod": 0.934
+        },
+        {
+          "step": 8,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.996
+        },
+        {
+          "step": 9,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.983
+        },
+        {
+          "step": 10,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.842,
+          "ratchet": 1,
+          "cutoff_mod": 0.896
+        },
+        {
+          "step": 11,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.749
+        },
+        {
+          "step": 12,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.564
+        },
+        {
+          "step": 13,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.733,
+          "ratchet": 3,
+          "cutoff_mod": 0.37
+        },
+        {
+          "step": 14,
+          "gate": 1,
+          "notes": [
+            0,
+            3,
+            7,
+            14
+          ],
+          "velocity": 0.449,
+          "ratchet": 3,
+          "cutoff_mod": 0.195
+        },
+        {
+          "step": 15,
+          "gate": 0,
+          "notes": [],
+          "velocity": 0.0,
+          "ratchet": 1,
+          "cutoff_mod": 0.066
+        }
+      ]
+    }
+  ]
+}
