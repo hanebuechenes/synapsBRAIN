@@ -1,4 +1,5 @@
 from __future__ import annotations
+import sys
 import signal
 
 import argparse
@@ -261,9 +262,11 @@ def render_candidate_wav(
             trim_trailing_silence(wav_path, bpm=float(project.get('bpm', 128.0) or 128.0))
         return ok_render
     except Exception as exc:
+        import sys as _sys
         print(
             f"[render-exc] mod={target.get('dsp_module', '')} exc={exc!r}",
-            file=sys.stderr,
+            file=_sys.stderr,
+            flush=True,
         )
         return False
     finally:
@@ -1609,19 +1612,9 @@ def _start_background_loop_curator(
 
 def _resolve_default_render_cmd(render_offline: Path) -> str:
     return (
-        "python3 -c 'import sqlite3, subprocess, sys; from pathlib import Path; "
-        "mod, pjson, wav = sys.argv[1:4]; "
-        "conn = sqlite3.connect(\"/opt/synapsBrain/data/synaps_brain.db\", timeout=5.0); "
-        "row = conn.execute(\"SELECT so_path FROM dsp_module_registry WHERE module_name=?\", (mod,)).fetchone(); "
-        "conn.close(); "
-        "base = Path(\"/opt/synapsDSP/modules\") / f\"{mod}.synapsdsp/bin/linux_x86_64\"; "
-        "cands = [row[0] if row and row[0] else \"\", str(base / f\"lib{mod}_mod.so\"), str(base / f\"lib{mod}.so\")]; "
-        "so = next((c for c in cands if c and Path(c).exists()), \"\"); "
-        f"cmd = [\"python3\", \"{render_offline}\", \"--pattern-json\", pjson, \"--wav-out\", wav] + ([\"--so-path\", so] if so else []); "
-        "sys.exit(subprocess.call(cmd))' "
-        "{dsp_module} {pattern_json} {wav_out}"
+        f"python3 /opt/synapsBrain/scripts/resolve_and_render.py "
+        f'"\"{render_offline}\"" {{dsp_module}} {{pattern_json}} {{wav_out}}'
     )
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Autonomer Self-Play-WAV-Evaluator für synapsBrain")
