@@ -1,0 +1,42 @@
+{
+  "name": "deep_techno_wave123_init",
+  "created_at": 1797592651,
+  "bpm": 130.0,
+  "tracks": [
+    {
+      "role": "bass",
+      "module": "sub_harmonic_drone",
+      "preset": "01_abyss_sub"
+    },
+    {
+      "role": "duck",
+      "module": "sub_pump_duck",
+      "preset": "01_four_floor"
+    },
+    {
+      "role": "dub_chord",
+      "module": "formant_choir_dub",
+      "preset": "01_dub_vox"
+    },
+    {
+      "role": "perc_hat",
+      "module": "click_hat_engine",
+      "preset": "01_micro_hats"
+    },
+    {
+      "role": "perc_rim",
+      "module": "modal_rim_knock",
+      "preset": "01_wood_knock"
+    },
+    {
+      "role": "fx_echo",
+      "module": "tape_dub_echo",
+      "preset": "01_dub_375"
+    },
+    {
+      "role": "fx_space",
+      "module": "cloud_reverb",
+      "preset": "01_deep_space"
+    }
+  ]
+}

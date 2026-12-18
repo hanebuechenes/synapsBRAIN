@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import sqlite3
 import threading
 import sys
@@ -210,10 +211,10 @@ class ModuleRegistry:
         except Exception:
             role_stats = {}
 
-        prior_n = 50.0
+        prior_n = 8.0
         prior_r = 0.72
-        c_ucb = 0.25
-        n_floor = 30.0
+        c_ucb = 0.55
+        n_floor = 12.0
 
         total_n = max(1, sum(role_stats.get(str(m["module_name"]), (max(0, int(m["runs"])), 0.0))[0] for m in pool))
 
@@ -227,7 +228,7 @@ class ModuleRegistry:
                 n_role = max(0, int(m["runs"]))
                 raw_r = float(m["avg_reward"]) if n_role > 0 else prior_r
 
-            shrunk_r = (n_role * raw_r + prior_n * prior_r) / (n_role + prior_n) if n_role > 0 else 0.35
+            shrunk_r = (n_role * raw_r + prior_n * prior_r) / (n_role + prior_n) if n_role > 0 else prior_r
             ucb_bonus = c_ucb * math.sqrt(math.log(total_n + 1.0) / (float(n_role) + n_floor))
             fresh_bonus = self.new_module_bonus if n_role == 0 else (0.2 / (float(n_role) + n_floor))
             score = shrunk_r + ucb_bonus + fresh_bonus
@@ -235,10 +236,36 @@ class ModuleRegistry:
                 best_score = score
                 best_mod = m
 
-        if best_mod is not None:
-            best_mod = dict(best_mod)
-            best_mod["selection_score"] = round(best_score, 5)
-        return best_mod
+        if pool:
+            # Softmax-Sampling ueber Kandidaten-Scores, damit Top-1 nicht dauerhaft 90%+ zieht
+            scored = []
+            for m in pool:
+                mname = str(m["module_name"])
+                if mname in role_stats:
+                    n_role, raw_r = role_stats[mname]
+                else:
+                    n_role = max(0, int(m["runs"]))
+                    raw_r = float(m["avg_reward"]) if n_role > 0 else prior_r
+                shrunk_r = (n_role * raw_r + prior_n * prior_r) / (n_role + prior_n) if n_role > 0 else prior_r
+                ucb_bonus = c_ucb * math.sqrt(math.log(total_n + 1.0) / (float(n_role) + n_floor))
+                fresh_bonus = self.new_module_bonus if n_role == 0 else (0.2 / (float(n_role) + n_floor))
+                scored.append((m, shrunk_r + ucb_bonus + fresh_bonus))
+            temp = 0.08
+            max_s = max(s for _, s in scored)
+            weights = [math.exp((s - max_s) / temp) for _, s in scored]
+            total_w = sum(weights) or 1.0
+            r_pick = random.random() * total_w
+            acc = 0.0
+            chosen, chosen_s = scored[-1]
+            for (m, s), w in zip(scored, weights):
+                acc += w
+                if r_pick <= acc:
+                    chosen, chosen_s = m, s
+                    break
+            out_mod = dict(chosen)
+            out_mod["selection_score"] = round(chosen_s, 5)
+            return out_mod
+        return best_mod  # --- synaps_softmax_balance_v1 ---
 
     def record_outcome(
         self,
