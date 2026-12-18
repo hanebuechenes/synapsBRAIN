@@ -229,6 +229,7 @@ def _select_db_loop(
     role: str,
     bpm: float,
     idx: int,
+    seed: int = 0,
 ) -> dict[str, Any] | None:
     loop_types = _ROLE_TO_LOOP_TYPES.get(role, ["rhythm", "melody", "bassline", "chord_stab"])
     for ltype in loop_types:
@@ -238,7 +239,7 @@ def _select_db_loop(
             loop_type=ltype,
             bpm_min=bpm - 10.0,
             bpm_max=bpm + 10.0,
-            limit=8,
+            limit=64,
         )
         if not matches and style:
             matches = query_loops(
@@ -247,10 +248,11 @@ def _select_db_loop(
                 loop_type=ltype,
                 bpm_min=bpm - 12.0,
                 bpm_max=bpm + 12.0,
-                limit=8,
+                limit=64,
             )
         if matches:
-            return matches[idx % len(matches)]
+            offset = (abs(int(seed)) + int(idx)) % len(matches)
+            return matches[offset]
     return None
 
 
@@ -475,6 +477,7 @@ def _generate_single_candidate(
         role=role,
         bpm=bpm_val,
         idx=idx,
+        seed=int(seed),
     )
     loop_bonus = 0.0
     if picked_loop is not None:

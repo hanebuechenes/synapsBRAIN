@@ -308,6 +308,28 @@ def run_pattern_batch(db_path: str, batch_size: int = 500, seed: int | None = No
           )
         """
     )
+
+    # Retention: ungenutzte Kandidaten ab 120k in kleinen Batches abbauen
+    _tick = globals().get("_synaps_prune_tick", 0) + 1
+    globals()["_synaps_prune_tick"] = _tick
+    if _tick % 25 == 0:
+        _cnt = conn.execute("SELECT COUNT(*) FROM pattern_candidates").fetchone()[0]
+        if _cnt > 120000:
+            _excess = min(25000, _cnt - 100000)
+            conn.execute(
+                """
+                DELETE FROM pattern_candidates
+                WHERE id IN (
+                    SELECT id FROM pattern_candidates
+                    WHERE used_for_wav = 0
+                    ORDER BY score ASC, id ASC
+                    LIMIT ?
+                )
+                """,
+                (_excess,),
+            )
+            conn.commit()
+
     conn.commit()
     conn.close()
 

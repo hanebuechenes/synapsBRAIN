@@ -185,16 +185,52 @@ class ModuleRegistry:
             if pref is not None:
                 return pref
 
-        total_runs = max(1, sum(max(0, int(m["runs"])) for m in pool))
+        import random
+        if preferred_module is None and len(pool) > 1:
+            if random.random() < 0.15:
+                picked = dict(random.choice(pool))
+                picked["selection_score"] = 0.0
+                return picked
+
+        role_stats: dict[str, tuple[int, float]] = {}
+        try:
+            names = [str(m["module_name"]) for m in pool]
+            ph = ",".join("?" for _ in names)
+            rows = self._conn.execute(
+                f"""
+                SELECT dsp_module, COUNT(*) AS n, AVG(reward_score) AS avg_r
+                FROM wav_evaluations
+                WHERE role = ? AND dsp_module IN ({ph})
+                GROUP BY dsp_module
+                """,
+                [role_key, *names],
+            ).fetchall()
+            for r in rows:
+                role_stats[str(r[0])] = (int(r[1] or 0), float(r[2] or 0.0))
+        except Exception:
+            role_stats = {}
+
+        prior_n = 50.0
+        prior_r = 0.72
+        c_ucb = 0.25
+        n_floor = 30.0
+
+        total_n = max(1, sum(role_stats.get(str(m["module_name"]), (max(0, int(m["runs"])), 0.0))[0] for m in pool))
 
         best_mod: dict[str, Any] | None = None
         best_score = -1e18
         for m in pool:
-            runs = int(m["runs"])
-            avg_r = float(m["avg_reward"]) if runs > 0 else 0.35
-            ucb_bonus = self.exploration_weight * math.sqrt(math.log(total_runs + 1.0) / (1.0 + runs))
-            fresh_bonus = self.new_module_bonus if runs == 0 else (0.6 / (1.0 + runs))
-            score = avg_r + ucb_bonus + fresh_bonus
+            mname = str(m["module_name"])
+            if mname in role_stats:
+                n_role, raw_r = role_stats[mname]
+            else:
+                n_role = max(0, int(m["runs"]))
+                raw_r = float(m["avg_reward"]) if n_role > 0 else prior_r
+
+            shrunk_r = (n_role * raw_r + prior_n * prior_r) / (n_role + prior_n) if n_role > 0 else 0.35
+            ucb_bonus = c_ucb * math.sqrt(math.log(total_n + 1.0) / (float(n_role) + n_floor))
+            fresh_bonus = self.new_module_bonus if n_role == 0 else (0.2 / (float(n_role) + n_floor))
+            score = shrunk_r + ucb_bonus + fresh_bonus
             if score > best_score:
                 best_score = score
                 best_mod = m
