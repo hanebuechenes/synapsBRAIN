@@ -1607,6 +1607,22 @@ def _start_background_loop_curator(
     return t
 
 
+def _resolve_default_render_cmd(render_offline: Path) -> str:
+    return (
+        "python3 -c 'import sqlite3, subprocess, sys; from pathlib import Path; "
+        "mod, pjson, wav = sys.argv[1:4]; "
+        "conn = sqlite3.connect(\"/opt/synapsBrain/data/synaps_brain.db\", timeout=5.0); "
+        "row = conn.execute(\"SELECT so_path FROM dsp_module_registry WHERE module_name=?\", (mod,)).fetchone(); "
+        "conn.close(); "
+        "base = Path(\"/opt/synapsDSP/modules\") / f\"{mod}.synapsdsp/bin/linux_x86_64\"; "
+        "cands = [row[0] if row and row[0] else \"\", str(base / f\"lib{mod}_mod.so\"), str(base / f\"lib{mod}.so\")]; "
+        "so = next((c for c in cands if c and Path(c).exists()), \"\"); "
+        f"cmd = [\"python3\", \"{render_offline}\", \"--pattern-json\", pjson, \"--wav-out\", wav] + ([\"--so-path\", so] if so else []); "
+        "sys.exit(subprocess.call(cmd))' "
+        "{dsp_module} {pattern_json} {wav_out}"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Autonomer Self-Play-WAV-Evaluator für synapsBrain")
     parser.add_argument("--db", default=str(DEFAULT_DB_PATH), help="Pfad zur SQLite-Datenbank")
@@ -1666,11 +1682,16 @@ def main() -> None:
         storage = BrainStorage(args.db)
         try:
             _eff_keep_dir = Path(getattr(args, "keep_dir", str(DEFAULT_KEEP_DIR)))
+            _eff_render_cmd = args.render_cmd
+            if not _eff_render_cmd:
+                _ro = Path("/opt/synapsDSP/scripts/render_offline.py")
+                if _ro.exists():
+                    _eff_render_cmd = _resolve_default_render_cmd(_ro)
             res = run_self_play_batch(
                 storage=storage,
                 iterations=_eff_batch_iters,
                 base_seed=args.seed,
-                render_cmd=args.render_cmd,
+                render_cmd=_eff_render_cmd,
                 keep_top=_eff_keep_top,
                 keep_dir=_eff_keep_dir,
                 min_keep_reward=_eff_min_reward,
