@@ -250,10 +250,21 @@ def render_candidate_wav(
         )
         proc = subprocess.run(cmd_str, shell=True, capture_output=True, text=True, timeout=30)
         ok_render = proc.returncode == 0 and wav_path.exists()
+        if not ok_render:
+            err_tail = (proc.stderr or proc.stdout or "").strip()[-300:]
+            print(
+                f"[render-fail] mod={target.get('dsp_module', '')} rc={proc.returncode} "
+                f"wav_exists={wav_path.exists()} err={err_tail!r}",
+                file=sys.stderr,
+            )
         if ok_render:
             trim_trailing_silence(wav_path, bpm=float(project.get('bpm', 128.0) or 128.0))
         return ok_render
-    except Exception:
+    except Exception as exc:
+        print(
+            f"[render-exc] mod={target.get('dsp_module', '')} exc={exc!r}",
+            file=sys.stderr,
+        )
         return False
     finally:
         try:
