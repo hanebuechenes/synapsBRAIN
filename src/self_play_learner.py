@@ -66,138 +66,22 @@ def _interp_cutoff(t_sec: float, pts_t: list[float], pts_v: list[float]) -> floa
     return pts_v[-1]
 
 
-def render_fallback_wav(
-    candidate: dict[str, Any],
-    project: dict[str, Any],
-    target: dict[str, Any],
-    context: dict[str, Any],
-    wav_path: Path,
-    sample_rate: int = 44100,
-) -> None:
-    """Synthetisiert ein reproduzierbares Test-WAV aus Pattern, Notes & Automation."""
-    bpm = max(60.0, min(200.0, float(project.get("bpm", 128.0) or 128.0)))
-    ppqn = max(24, int(project.get("ppqn", 96) or 96))
-    time_sig = project.get("time_signature") or [4, 4]
-    beats_per_bar = max(1, int(time_sig[0] if isinstance(time_sig, list) and time_sig else 4))
 
-    pattern = candidate.get("pattern") or {}
-    bars = max(1, min(16, int(pattern.get("bars", target.get("bars", 4)) or 4)))
-    steps_per_bar = max(4, min(64, int(pattern.get("steps_per_bar", target.get("steps_per_bar", 16)) or 16)))
-    ticks_per_bar = ppqn * beats_per_bar
-    total_ticks = bars * ticks_per_bar
 
-    seconds_per_beat = 60.0 / bpm
-    total_seconds = bars * beats_per_bar * seconds_per_beat
-    n_samples = max(1, int(round(total_seconds * sample_rate)))
-    audio = [0.0] * n_samples
-
-    role = str(target.get("role") or "bass").strip().lower()
-    raw_seed = (
-        candidate.get("seed")
-        or (context or {}).get("seed")
-        or project.get("seed")
-        or 0
-    )
-    try:
-        render_seed = int(raw_seed)
-    except (TypeError, ValueError):
-        render_seed = sum(ord(ch) for ch in str(raw_seed))
-    rng_render = random.Random(render_seed)
-    pitch_scale = 1.0 + rng_render.uniform(-0.08, 0.08)
-    perc_decay = rng_render.uniform(0.045, 0.11)
-    cutoff_jitter = rng_render.uniform(-0.08, 0.08)
-    notes = pattern.get("notes") or []
-    steps = pattern.get("steps") or []
-
-    auto_events = [
-        ev for ev in (pattern.get("param_automation") or [])
-        if str(ev.get("param", "")).lower() == "cutoff"
+def _is_trim_trailing_silence_enabled(wav_path: Path) -> bool:
+    candidates = [
+        wav_path.parent.parent / "admin_config.json",
+        Path("/opt/synapsBrain/data/admin_config.json"),
     ]
-    auto_events.sort(key=lambda e: int(e.get("tick", 0)))
-    pts_t: list[float] = []
-    pts_v: list[float] = []
-    for ev in auto_events:
-        pts_t.append(min(total_seconds, max(0.0, (int(ev.get("tick", 0)) / float(max(1, total_ticks))) * total_seconds)))
-        pts_v.append(max(0.08, min(0.95, float(ev.get("value", 0.45) or 0.45))))
-    if pts_t:
-        if pts_t[0] > 0.0:
-            pts_t = [0.0] + pts_t
-            pts_v = [pts_v[0]] + pts_v
-        if pts_t[-1] < total_seconds:
-            pts_t = pts_t + [total_seconds]
-            pts_v = pts_v + [pts_v[-1]]
-
-    if notes:
-        for n in notes:
-            start_tick = int(n.get("tick", 0))
-            dur_ticks = max(1, int(n.get("duration_ticks", ppqn // 4)))
-            midi = int(n.get("midi", 41))
-            vel = max(0.05, min(1.0, float(n.get("velocity", 0.8))))
-
-            t0 = (start_tick / float(max(1, total_ticks))) * total_seconds
-            dur_s = max(0.02, (dur_ticks / float(max(1, total_ticks))) * total_seconds)
-            i0 = max(0, min(n_samples - 1, int(t0 * sample_rate)))
-            i1 = max(i0 + 1, min(n_samples, int((t0 + dur_s) * sample_rate)))
-
-            freq = 440.0 * (2.0 ** ((midi - 69) / 12.0))
-            decay_tau = max(0.02, dur_s * 0.65)
-            for idx in range(i0, i1):
-                lt = (idx - i0) / float(sample_rate)
-                att = min(1.0, lt / 0.004)
-                env = math.exp(-lt / decay_tau) * att
-                phase = 2.0 * math.pi * freq * lt
-                if role == "dub_chord":
-                    tone = (
-                        0.50 * math.sin(phase)
-                        + 0.30 * math.sin(phase * 1.498)
-                        + 0.20 * math.sin(phase * 2.0)
-                    )
-                else:
-                    frac = (lt * freq) - math.floor(0.5 + lt * freq)
-                    saw = 2.0 * frac
-                    tone = 0.60 * math.sin(phase) + 0.40 * saw
-                audio[idx] += tone * env * (vel * 0.28)
-    else:
-        step_dur_s = total_seconds / float(max(1, bars * steps_per_bar))
-        for st in steps:
-            step_idx = int(st.get("step", 0))
-            vel = max(0.05, min(1.0, float(st.get("velocity", 0.8))))
-            t0 = step_idx * step_dur_s
-            i0 = max(0, min(n_samples - 1, int(t0 * sample_rate)))
-            i1 = max(i0 + 1, min(n_samples, int((t0 + min(0.25, step_dur_s * 1.4)) * sample_rate)))
-            rng_step = random.Random((render_seed * 100003 + step_idx + 101) & 0xFFFFFFFF)
-            step_vel = max(0.05, min(1.0, vel * rng_step.uniform(0.82, 1.15)))
-            step_decay = perc_decay * rng_step.uniform(0.75, 1.30)
-            step_freq = (165.0 if role == "snare" else 240.0) * pitch_scale * rng_step.uniform(0.88, 1.14)
-            prev_n = 0.0
-            for idx in range(i0, i1):
-                lt = (idx - i0) / float(sample_rate)
-                if role == "kick":
-                    f_inst = (48.0 + 95.0 * math.exp(-lt / 0.035)) * pitch_scale
-                    env = math.exp(-lt / 0.14)
-                    val = math.sin(2.0 * math.pi * f_inst * lt) * env * (step_vel * 0.55)
-                elif role == "hat":
-                    noise = rng_step.gauss(0.0, 1.0)
-                    hp = noise - prev_n * 0.85
-                    prev_n = noise
-                    env = math.exp(-lt / max(0.015, 0.03 * rng_step.uniform(0.7, 1.4)))
-                    val = hp * env * (step_vel * 0.25)
-                else:
-                    env = math.exp(-lt / max(0.02, step_decay))
-                    val = math.sin(2.0 * math.pi * step_freq * lt) * env * (step_vel * 0.35)
-                audio[idx] += val
-
-    filtered: list[float] = []
-    y_prev = 0.0
-    for i in range(n_samples):
-        cur_t = i / float(sample_rate)
-        cutoff = max(0.08, min(0.95, _interp_cutoff(cur_t, pts_t, pts_v) + cutoff_jitter))
-        fc = 140.0 + (cutoff ** 1.7) * 7500.0
-        alpha = 1.0 - math.exp(-2.0 * math.pi * fc / float(sample_rate))
-        y_prev = y_prev + alpha * (audio[i] - y_prev)
-        filtered.append(y_prev)
-
-    _write_mono_wav_samples(wav_path, filtered, sample_rate=sample_rate)
+    for c in candidates:
+        try:
+            if c.exists():
+                data = json.loads(c.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and "trim_trailing_silence_enabled" in data:
+                    return bool(data["trim_trailing_silence_enabled"])
+        except Exception:
+            continue
+    return False
 
 
 def trim_trailing_silence(
@@ -339,12 +223,9 @@ def render_candidate_wav(
     wav_path: Path,
     render_cmd_template: str | None = None,
 ) -> bool:
-    """Rendert einen Kandidaten über ein externes Kommando oder den internen Fallback-Synthesizer."""
-    if not render_cmd_template:
-        render_fallback_wav(candidate, project, target, context, wav_path)
-        if wav_path.exists():
-            trim_trailing_silence(wav_path, bpm=float(project.get('bpm', 128.0) or 128.0))
-        return wav_path.exists()
+    """Rendert einen Kandidaten ausschließlich über das externe .so-Renderkommando (kein interner Fallback)."""
+    if not render_cmd_template or not str(render_cmd_template).strip():
+        return False
 
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
         json.dump(
@@ -652,48 +533,148 @@ def analyze_wav(
     }
 
 
-def compute_reward(metrics: dict[str, Any], role: str, goal_profile: str) -> float:
-    """Berechnet einen Reward-Score im Bereich 0.0..1.0 anhand der Audio-Features."""
+_RECENT_PATTERN_SIGS: dict[str, list[str]] = {}
+
+def compute_reward(
+    metrics: dict[str, Any],
+    role: str,
+    goal_profile: str,
+    novelty_penalty: float = 0.0,
+) -> float:
+    """Berechnet einen gewichteten Reward-Score (0.0..1.0) aus Audio- und Kontext-Metriken."""
     if metrics.get("clipping"):
-        return 0.10
+        return 0.08
 
-    rms = float(metrics.get("rms", 0.0))
-    peak = float(metrics.get("peak", 0.0))
-    sub_energy = float(metrics.get("sub_energy", 0.0))
-    kick_overlap = float(metrics.get("kick_overlap", 0.0))
-    centroid = float(metrics.get("spectral_centroid", 1000.0))
-    onset_density = float(metrics.get("onset_density", 0.0))
+    role_key = (role or "").strip().lower()
+    profile_key = (goal_profile or "").strip().lower()
 
-    score = 0.70
+    rms = max(0.0, float(metrics.get("rms", 0.0) or 0.0))
+    peak = max(0.0, float(metrics.get("peak", 0.0) or 0.0))
+    sub_energy = max(0.0, min(1.0, float(metrics.get("sub_energy", 0.0) or 0.0)))
+    kick_overlap = max(0.0, min(1.0, float(metrics.get("kick_overlap", 0.0) or 0.0)))
+    centroid = max(0.0, float(metrics.get("spectral_centroid", 0.0) or 0.0))
+    onset_density = max(0.0, float(metrics.get("onset_density", 0.0) or 0.0))
 
-    if rms < 0.015:
-        score -= 0.20
-    elif 0.05 <= rms <= 0.35:
-        score += 0.10
-    if peak > 0.95:
-        score -= 0.15
+    if peak <= 1e-6 or rms <= 1e-6:
+        return 0.05
 
-    if role in {"bass", "dub_chord"} and kick_overlap > 0.15:
-        score -= min(0.25, (kick_overlap - 0.15) * 0.8)
-    elif kick_overlap <= 0.08:
-        score += 0.05
+    # 1. Peak-Headroom-Score (Zielkorridor 0.70..0.90, Kick darf etwas höher)
+    if role_key == "kick":
+        peak_lo, peak_hi = (0.72, 0.96)
+    elif role_key == "melody":
+        peak_lo, peak_hi = (0.16, 0.90)
+    else:
+        peak_lo, peak_hi = (0.70, 0.90)
+    if peak_lo <= peak <= peak_hi:
+        peak_score = 1.0
+    elif peak < peak_lo:
+        peak_score = max(0.0, 1.0 - ((peak_lo - peak) / peak_lo) ** 1.15 * 1.45)
+    else:
+        over = min(0.25, peak - peak_hi)
+        peak_score = max(0.0, 1.0 - over * 4.5)
 
-    if role == "bass":
-        if 0.12 <= sub_energy <= 0.80:
-            score += 0.10
+    # 2. RMS- & Crest-Factor-Balance (verhindert flache Dauersättigung wie Nadel-Transienten)
+    rms_target_lo, rms_target_hi = {
+        "kick": (0.14, 0.36),
+        "bass": (0.12, 0.32),
+        "dub_chord": (0.14, 0.30),
+        "melody": (0.11, 0.28),
+    }.get(role_key, (0.10, 0.32))
+    if rms_target_lo <= rms <= rms_target_hi:
+        rms_score = 1.0
+    elif rms < rms_target_lo:
+        rms_score = max(0.0, rms / max(1e-6, rms_target_lo))
+    else:
+        rms_score = max(0.0, 1.0 - (rms - rms_target_hi) * 3.0)
+
+    crest = peak / max(1e-6, rms)
+    crest_lo, crest_hi = {
+        "kick": (2.2, 6.2),
+        "bass": (2.0, 5.5),
+        "dub_chord": (2.4, 6.8),
+        "melody": (2.5, 7.5),
+    }.get(role_key, (2.0, 7.0))
+    if crest_lo <= crest <= crest_hi:
+        crest_score = 1.0
+    elif crest < crest_lo:
+        crest_score = max(0.0, crest / max(1e-6, crest_lo))
+    else:
+        crest_score = max(0.0, 1.0 - (crest - crest_hi) * 0.22)
+
+    # 3. Spektrale & Maskierungs-Passung je Rolle
+    if role_key in ("kick", "bass"):
+        sub_score = min(1.0, sub_energy / 0.45) if sub_energy < 0.45 else max(0.3, 1.0 - (sub_energy - 0.85) * 1.5)
+        overlap_score = max(0.0, 1.0 - max(0.0, kick_overlap - 0.35) * 1.6)
+        spec_score = 0.65 * sub_score + 0.35 * overlap_score
+    elif role_key == "dub_chord":
+        overlap_score = max(0.0, 1.0 - max(0.0, kick_overlap - 0.15) * 2.2)
+        if 180.0 <= centroid <= 2400.0:
+            cent_score = 1.0
+        elif centroid < 180.0:
+            cent_score = max(0.15, centroid / 180.0)
         else:
-            score -= 0.08
-    elif goal_profile == "hypnotic":
+            cent_score = max(0.25, 1.0 - (centroid - 2400.0) / 3500.0)
+        spec_score = 0.55 * overlap_score + 0.45 * cent_score
+    elif role_key == "melody":
+        overlap_score = max(0.0, 1.0 - max(0.0, kick_overlap - 0.12) * 2.0)
+        if 320.0 <= centroid <= 4200.0:
+            cent_score = 1.0
+        elif centroid < 320.0:
+            cent_score = max(0.1, centroid / 320.0)
+        else:
+            cent_score = max(0.3, 1.0 - (centroid - 4200.0) / 4500.0)
+        spec_score = 0.45 * overlap_score + 0.55 * cent_score
+    else:
+        spec_score = max(0.0, 1.0 - max(0.0, kick_overlap - 0.25) * 1.5)
+
+    # 4. Rhythmische Dichte & Goal-Profile
+    onset_lo, onset_hi = {
+        "kick": (0.8, 4.5),
+        "bass": (1.0, 8.0),
+        "dub_chord": (0.4, 5.5),
+        "melody": (1.2, 9.0),
+    }.get(role_key, (0.5, 9.0))
+    if onset_lo <= onset_density <= onset_hi:
+        rhythm_score = 1.0
+    elif onset_density < onset_lo:
+        rhythm_score = max(0.2, onset_density / max(0.1, onset_lo))
+    else:
+        rhythm_score = max(0.25, 1.0 - (onset_density - onset_hi) / 10.0)
+
+    profile_bonus = 0.0
+    if profile_key == "hypnotic":
         if centroid <= 1800.0 and onset_density <= 8.0:
-            score += 0.08
+            profile_bonus = 0.05
         elif centroid > 3200.0:
-            score -= 0.08
-    elif goal_profile == "kinetic":
+            profile_bonus = -0.05
+    elif profile_key == "kinetic":
         if centroid >= 900.0 and onset_density >= 2.0:
-            score += 0.08
+            profile_bonus = 0.05
 
-    return round(max(0.0, min(1.0, score)), 4)
-
+    penalty_cap = 0.38 if role_key == "kick" else 0.25
+    penalty = max(0.0, min(penalty_cap, float(novelty_penalty or 0.0)))
+    if role_key == "kick" and profile_bonus > 0.0 and penalty > 0.0:
+        profile_bonus = 0.0
+    # synapsbrain_kick_decap_v1
+    kick_decap = 0.0
+    if role_key == "kick" and penalty <= 0.0:
+        if sub_energy > 0.90:
+            kick_decap += min(0.08, (sub_energy - 0.90) * 0.65)
+        if rms > 0.28:
+            kick_decap += min(0.06, (rms - 0.28) * 0.75)
+        if crest < 3.0:
+            kick_decap += min(0.05, (3.0 - crest) * 0.08)
+    weighted = (
+        0.34 * peak_score
+        + 0.16 * rms_score
+        + 0.12 * crest_score
+        + 0.24 * spec_score
+        + 0.14 * rhythm_score
+        + profile_bonus
+        - penalty
+        - kick_decap
+    )
+    return round(max(0.0, min(1.0, weighted)), 4)
 
 
 def _pattern_to_symbolic_events(pattern: dict[str, Any], ppqn: int = 96, steps_per_bar: int = 16) -> list[dict[str, Any]]:
@@ -928,6 +909,221 @@ def curate_loops_cycle(
     }
 
 
+def _select_curator_loop_for_wav(
+    db_path: str | Path,
+    role: str,
+    bpm: float,
+    style_hint: str = "",
+    seed: int = 0,
+) -> dict[str, Any] | None:
+    """Wählt aus der loops-Tabelle anhand der Wave-Tab-Filter aus admin_config.json einen Loop aus."""
+    import random
+    import sqlite3
+
+    p_db = Path(db_path)
+    if not p_db.exists():
+        return None
+
+    cfg: dict[str, Any] = {}
+    cfg_path = p_db.resolve().parent / "admin_config.json"
+    if cfg_path.exists():
+        try:
+            loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                cfg = loaded
+        except Exception:
+            cfg = {}
+
+    enabled_raw = cfg.get("loop_selector_enabled", 0)
+    enabled = enabled_raw is True or str(enabled_raw).strip().lower() in {"1", "true", "yes", "on"}
+    if not enabled:
+        return None
+
+    sel_type = str(cfg.get("loop_selector_type", "auto") or "auto").strip().lower()
+    sel_style = str(cfg.get("loop_selector_style", "all") or "all").strip().lower()
+    try:
+        min_energy = max(0.0, float(cfg.get("loop_selector_min_energy", 0.0) or 0.0))
+    except Exception:
+        min_energy = 0.0
+    try:
+        bpm_tol = max(0.0, float(cfg.get("loop_selector_bpm_tol", 0.0) or 0.0))
+    except Exception:
+        bpm_tol = 0.0
+    sel_mode = str(cfg.get("loop_selector_mode", "top_energy") or "top_energy").strip().lower()
+    if sel_mode not in {"top_energy", "newest", "random", "diverse"}:
+        sel_mode = "top_energy"
+
+    role_norm = str(role or "").strip().lower()
+    role_to_types: dict[str, list[str]] = {
+        "kick": ["rhythm", "drums", "kick"],
+        "bass": ["bassline", "bass"],
+        "dub_chord": ["chord_stab", "chords", "chord", "dub_chord"],
+        "melody": ["melody", "lead", "arp"],
+        "perc": ["rhythm", "drums", "perc"],
+        "hat": ["rhythm", "drums", "hat"],
+        "atmosphere": ["melody", "chord_stab", "rhythm", "atmo", "atmosphere", "drone", "pad"],
+        "fx": ["chord_stab", "melody", "rhythm", "fx", "texture"],
+    }
+
+    conn = sqlite3.connect(str(p_db), timeout=15.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        tables = {
+            r[0]
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='loops'").fetchall()
+        }
+        if "loops" not in tables:
+            return None
+
+        where: list[str] = ["COALESCE(energy_score, 0.0) >= ?"]
+        params: list[Any] = [min_energy]
+
+        effective_style = ""
+        if sel_style and sel_style != "all":
+            effective_style = sel_style
+        elif style_hint and str(style_hint).strip().lower() not in {"", "all", "auto"}:
+            effective_style = str(style_hint).strip().lower()
+
+        if effective_style:
+            where.append("LOWER(COALESCE(style, '')) = ?")
+            params.append(effective_style)
+
+        target_types: list[str] = []
+        if sel_type and sel_type not in {"any", "all"}:
+            if sel_type == "auto":
+                target_types = role_to_types.get(role_norm, [])
+            else:
+                target_types = [sel_type]
+
+        if target_types:
+            placeholders = ",".join("?" for _ in target_types)
+            where.append(f"LOWER(COALESCE(loop_type, '')) IN ({placeholders})")
+            params.extend(target_types)
+
+        sql = (
+            "SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, energy_score, pattern_sig, payload_json "
+            "FROM loops WHERE " + " AND ".join(where) + " ORDER BY energy_score DESC, id DESC LIMIT 64"
+        )
+        rows = conn.execute(sql, params).fetchall()
+
+        # Falls auto-Typfilter nichts trifft: nur auf passende Typen ausweichen, nie auf notenlose rhythm-Loops bei Melodie/Bass/Chord
+        if not rows and sel_type == "auto" and target_types:
+            role_fallback_types: dict[str, list[str]] = {
+                "melody": ["melody", "lead", "arp", "chord_stab", "pad", "drone"],
+                "bass": ["bassline", "bass", "sub_bass"],
+                "dub_chord": ["chord_stab", "chords", "chord", "dub_chord", "pad"],
+            }
+            alt_types = role_fallback_types.get(role_norm)
+            if role_norm in role_fallback_types and not alt_types:
+                rows = []
+            elif alt_types:
+                base_where = [w for w in where if "loop_type" not in w]
+                base_params = params[: len(params) - len(target_types)]
+                ph = ",".join("?" for _ in alt_types)
+                sql_fb = (
+                    "SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, energy_score, pattern_sig, payload_json "
+                    "FROM loops WHERE "
+                    + " AND ".join(base_where + [f"LOWER(COALESCE(loop_type, '')) IN ({ph})"])
+                    + " ORDER BY energy_score DESC, id DESC LIMIT 64"
+                )
+                rows = conn.execute(sql_fb, base_params + alt_types).fetchall()
+            else:
+                fallback_where = [w for w in where if "loop_type" not in w]
+                fallback_params = params[: len(params) - len(target_types)]
+                sql_fb = (
+                    "SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, energy_score, pattern_sig, payload_json "
+                    "FROM loops WHERE " + " AND ".join(fallback_where) + " ORDER BY energy_score DESC, id DESC LIMIT 64"
+                )
+                rows = conn.execute(sql_fb, fallback_params).fetchall()
+    finally:
+        conn.close()
+
+    filtered: list[dict[str, Any]] = []
+    for row in rows:
+        l_bpm = float(row["bpm"] or 0.0)
+        if bpm_tol > 0.0 and l_bpm > 0.0 and bpm > 0.0:
+            if abs(l_bpm - float(bpm)) > bpm_tol:
+                continue
+        events: list[dict[str, Any]] = []
+        automation: list[dict[str, Any]] = []
+        raw_pl = row["payload_json"]
+        if isinstance(raw_pl, str) and raw_pl.strip():
+            try:
+                pl = json.loads(raw_pl)
+                if isinstance(pl, dict):
+                    if isinstance(pl.get("events"), list):
+                        events = pl["events"]
+                    if isinstance(pl.get("automation"), list):
+                        automation = pl["automation"]
+            except Exception:
+                events = []
+        if not events:
+            continue
+        if role_norm in {"melody", "bass", "dub_chord"}:
+            has_pitch = any(
+                isinstance(ev, dict)
+                and any(
+                    isinstance(ev.get(k), (int, float))
+                    and not isinstance(ev.get(k), bool)
+                    and ev.get(k) == ev.get(k)
+                    and abs(float(ev.get(k))) != float("inf")
+                    for k in ("midi", "note", "pitch")
+                )
+                for ev in events
+            )
+            if not has_pitch:
+                continue
+        filtered.append(
+            {
+                "id": int(row["id"]),
+                "name": str(row["name"] or ""),
+                "loop_type": str(row["loop_type"] or ""),
+                "style": str(row["style"] or ""),
+                "bpm": l_bpm,
+                "bars": int(row["bars"] or 4),
+                "steps_per_bar": int(row["steps_per_bar"] or 16),
+                "energy_score": float(row["energy_score"] or 0.0),
+                "pattern_sig": str(row["pattern_sig"] or f"loop_{row['id']}"),
+                "events": events,
+                "automation": automation,
+            }
+        )
+
+    if not filtered:
+        return None
+
+    if sel_mode == "newest":
+        filtered.sort(key=lambda x: x["id"], reverse=True)
+        return filtered[0]
+    if sel_mode == "random":
+        rng = random.Random(int(seed) if seed else None)
+        return rng.choice(filtered)
+    # synaps_loop_diversity_v1
+    # Breiterer Pool + flachere Gewichtung + leichter ID-Phasenversatz zwischen kick und perc
+    pool_n = min(len(filtered), 24)
+    ranked = sorted(filtered, key=lambda x: (x["energy_score"], x["id"]), reverse=True)[:pool_n]
+    if len(ranked) > 1:
+        role_salt = 0x9E3779B9 if role_norm == "perc" else 0x85EBCA6B
+        pick_rng = random.Random(((int(seed) if seed else 0) * 1315423911) ^ role_salt ^ time.time_ns())
+        weights = []
+        for i, item in enumerate(ranked):
+            w = 1.0 / (1.0 + i * 0.18)
+            if role_norm == "kick" and item["id"] % 2 == 1:
+                w *= 1.15
+            elif role_norm == "perc" and item["id"] % 2 == 0:
+                w *= 1.15
+            weights.append(w)
+        chosen = pick_rng.choices(ranked, weights=weights, k=1)[0]
+    else:
+        chosen = ranked[0]
+    print(
+        f"[loop-selector] role={role_norm} type={chosen['loop_type']} style={chosen['style']} "
+        f"bpm={chosen['bpm']} energy={chosen['energy_score']:.3f} mode={sel_mode} -> id={chosen['id']} ({chosen['name']})",
+        flush=True,
+    )
+    return chosen
+
+
 def _pop_kept_pattern_for_wav(db_path: str | Path, role: str) -> dict[str, Any] | None:
     """Holt den höchstbewerteten, noch nicht für WAV genutzten 'kept'-Kandidaten aus Stufe 1."""
     import json as _json
@@ -1086,15 +1282,6 @@ def run_self_play_batch(
     with tempfile.TemporaryDirectory(prefix="synaps_eval_") as tmp_str:
         tmp_dir = Path(tmp_str)
 
-        fallback_by_role = {
-            "kick": "kick_sub",
-            "bass": "tectonic",
-            "dub_chord": "dub_chord",
-            "melody": "spacedrone",
-            "perc": "perc_poly",
-            "hat": "hat_metal",
-        }
-
         for i in range(max(1, iterations)):
             task, role, base_key, base_scale, profile, base_bpm = scenarios[i % len(scenarios)]
             _eff_base = int(base_seed) if base_seed is not None else random.SystemRandom().randint(100000, 99999999)
@@ -1103,10 +1290,9 @@ def run_self_play_batch(
             scale_name = base_scale if (i % 3 != 1) else scale_pool[(i + _eff_base) % len(scale_pool)]
             bpm = round(base_bpm + (((i * 3) % 9) - 4) * 0.5, 1)
             role_pick = registry.select_module_for_role(role)
-            if role_pick and str(role_pick.get("module_name", "")).strip():
-                dsp_mod = str(role_pick["module_name"]).strip()
-            else:
-                dsp_mod = fallback_by_role.get(role, "spacedrone")
+            dsp_mod = str(role_pick.get("module_name", "")).strip() if isinstance(role_pick, dict) else ""
+            if not dsp_mod:
+                raise RuntimeError(f"Kein DSP-Modul für Rolle '{role}' verfügbar.")
             _sm = str(seed_mode or os.environ.get("SYNAPSBRAIN_SEED_MODE") or "random").strip().lower()
             if _sm not in {"random", "salt_step", "seq"}:
                 _sm = "random"
@@ -1156,8 +1342,31 @@ def run_self_play_batch(
 
             cand = candidates[0]
             _db_candidate = getattr(storage, "db_path", "/opt/synapsBrain/data/synaps_brain.db")
-            _kept_pat = _pop_kept_pattern_for_wav(_db_candidate, role)
-            if _kept_pat:
+            _sel_loop = _select_curator_loop_for_wav(
+                _db_candidate,
+                role=role,
+                bpm=float(payload["project"].get("bpm", 128.0) or 128.0),
+                style_hint=str(payload["project"].get("goal_profile", "") or ""),
+                seed=int(seed),
+            )
+            _kept_pat = None if _sel_loop else _pop_kept_pattern_for_wav(_db_candidate, role)
+            if _sel_loop:
+                pattern_sig = f"loop:{_sel_loop['id']}:{_sel_loop['pattern_sig']}"
+                _pat_dict = dict(cand.get("pattern") or {})
+                _pat_dict.pop("notes", None)
+                _pat_dict.pop("steps", None)
+                _pat_dict["events"] = _sel_loop["events"]
+                if _sel_loop["automation"]:
+                    _pat_dict["automation"] = _sel_loop["automation"]
+                _pat_dict["bars"] = _sel_loop["bars"]
+                _pat_dict["steps_per_bar"] = _sel_loop["steps_per_bar"]
+                _pat_dict["source_stage"] = "curator_loop"
+                _pat_dict["loop_id"] = _sel_loop["id"]
+                _pat_dict["loop_type"] = _sel_loop["loop_type"]
+                _pat_dict["loop_style"] = _sel_loop["style"]
+                cand["pattern"] = _pat_dict
+                cand["summary"] = f"{cand.get('summary') or role} [loop:{_sel_loop['id']}:{_sel_loop['name']}]"
+            elif _kept_pat:
                 pattern_sig = _kept_pat["pattern_sig"]
                 _pat_dict = dict(cand.get("pattern") or {})
                 _pat_dict["events"] = _kept_pat["events"]
@@ -1194,7 +1403,13 @@ def run_self_play_batch(
 
             try:
                 metrics = analyze_wav(wav_tmp, cand.get("pattern") or {}, payload["context"]["neighbor_tracks"])
-                reward = compute_reward(metrics, role=role, goal_profile=profile)
+                _hist = _RECENT_PATTERN_SIGS.setdefault(role, [])
+                _dup_count = sum(1 for _s in _hist[-12:] if _s == pattern_sig)
+                _novelty_pen = min(0.18, _dup_count * 0.045)
+                _hist.append(pattern_sig)
+                if len(_hist) > 64:
+                    del _hist[:-64]
+                reward = compute_reward(metrics, role=role, goal_profile=profile, novelty_penalty=_novelty_pen)
             except Exception as exc:
                 q_info = registry.record_outcome(dsp_mod, success=False, error_msg=f"analyze_exc: {exc}")
                 if q_info.get("quarantined"):
