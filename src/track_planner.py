@@ -1,4 +1,5 @@
 from __future__ import annotations
+import sqlite3
 
 import json
 import random
@@ -529,6 +530,178 @@ def _generate_single_candidate(
     }
 
 
+# --- STEERING_TAG_SCORING_HELPER ---
+def _load_steering_profile(db_path: Path, profile_id: str | None) -> dict[str, Any] | None:
+    if not profile_id:
+        return None
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=5.0)
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            """SELECT profile_id, bpm_min, bpm_max, bpm_target, explore_rate, wildcard_rate, preserve_preset, config_json
+               FROM track_steering_profiles WHERE profile_id = ?""",
+            (profile_id,),
+        ).fetchone()
+        conn.close()
+        if not row:
+            return None
+        cfg: dict[str, Any] = {}
+        raw_cfg = row["config_json"]
+        if raw_cfg:
+            try:
+                parsed = json.loads(raw_cfg)
+                if isinstance(parsed, dict):
+                    cfg = parsed
+            except Exception:
+                cfg = {}
+        return {
+            "profile_id": row["profile_id"],
+            "bpm_min": row["bpm_min"],
+            "bpm_max": row["bpm_max"],
+            "bpm_target": row["bpm_target"],
+            "explore_rate": row["explore_rate"],
+            "wildcard_rate": row["wildcard_rate"],
+            "preserve_preset": bool(row["preserve_preset"]),
+            "weights": cfg.get("weights") if isinstance(cfg.get("weights"), dict) else {},
+            "exclude_tags": [str(t).lower() for t in (cfg.get("exclude_tags") or [])],
+            "bpm": cfg.get("bpm") if isinstance(cfg.get("bpm"), dict) else {},
+        }
+    except Exception:
+        return None
+
+
+def _load_param_hints(db_path: Path, candidates: list[dict[str, Any]], limit: int = 32) -> list[dict[str, Any]]:
+    modules = sorted({
+        str(c.get("module_name") or c.get("role") or "").strip()
+        for c in candidates
+        if (c.get("module_name") or c.get("role"))
+    })
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=3.0)
+        conn.row_factory = sqlite3.Row
+        try:
+            if modules:
+                placeholders = ",".join("?" for _ in modules)
+                rows = conn.execute(
+                    f"""SELECT role, module_name, param_id, delta_ewma, samples, updated_at
+                        FROM track_param_biases
+                        WHERE module_name IN ({placeholders})
+                        ORDER BY samples DESC, ABS(delta_ewma) DESC
+                        LIMIT ?""",
+                    (*modules, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT role, module_name, param_id, delta_ewma, samples, updated_at
+                       FROM track_param_biases
+                       ORDER BY samples DESC, ABS(delta_ewma) DESC
+                       LIMIT ?""",
+                    (limit,),
+                ).fetchall()
+            return [
+                {
+                    "role": r["role"],
+                    "module_name": r["module_name"],
+                    "param_id": r["param_id"],
+                    "delta_ewma": float(r["delta_ewma"]),
+                    "samples": int(r["samples"]),
+                }
+                for r in rows
+            ]
+        finally:
+            conn.close()
+    except Exception:
+        return []
+
+
+def _score_candidates_with_steering(
+    db_path: Path,
+    candidates: list[dict[str, Any]],
+    steering: dict[str, Any] | None,
+) -> bool:
+    if not steering or not candidates:
+        return False
+    loop_ids = sorted({int(c["source_loop_id"]) for c in candidates if c.get("source_loop_id") is not None})
+    if not loop_ids:
+        return False
+
+    weights = steering.get("weights") or {}
+    style_w = {str(k).lower(): float(v) for k, v in (weights.get("style") or {}).items()}
+    prop_w = {str(k).lower(): float(v) for k, v in (weights.get("property") or {}).items()}
+    struct_w = {str(k).lower(): float(v) for k, v in (weights.get("structure") or {}).items()}
+    excludes = set(steering.get("exclude_tags") or [])
+
+    tags_by_loop: dict[int, list[tuple[str, str, float]]] = {lid: [] for lid in loop_ids}
+    rollups_by_loop: dict[int, float] = {}
+
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=5.0)
+        conn.row_factory = sqlite3.Row
+        ph = ",".join("?" for _ in loop_ids)
+        for r in conn.execute(
+            f"SELECT loop_id, axis, tag, weight FROM track_take_tags WHERE loop_id IN ({ph})",
+            loop_ids,
+        ):
+            tags_by_loop[int(r["loop_id"])].append(
+                (str(r["axis"]).lower(), str(r["tag"]).lower(), float(r["weight"] or 1.0))
+            )
+        rollup_cols = {col["name"] for col in conn.execute("PRAGMA table_info(track_take_rollups)")}
+        if "loop_id" in rollup_cols and "score_delta" in rollup_cols:
+            for r in conn.execute(
+                f"SELECT loop_id, AVG(COALESCE(score_delta, 0.0)) AS avg_delta FROM track_take_rollups WHERE loop_id IN ({ph}) GROUP BY loop_id",
+                loop_ids,
+            ):
+                rollups_by_loop[int(r["loop_id"])] = float(r["avg_delta"] or 0.0)
+        conn.close()
+    except Exception:
+        return False
+
+    applied = False
+    for cand in candidates:
+        lid = cand.get("source_loop_id")
+        if lid is None:
+            continue
+        lid_i = int(lid)
+        delta = 0.0
+        matched_tags = []
+        for axis, tag, w in tags_by_loop.get(lid_i, []):
+            if tag in excludes:
+                delta -= 0.25
+                matched_tags.append(f"excl:{tag}")
+                continue
+            if axis == "style":
+                sw = style_w.get(tag)
+                if sw is None:
+                    for wk, wv in style_w.items():
+                        if min(len(wk), len(tag)) >= 3 and (wk in tag or tag in wk):
+                            sw = wv
+                            break
+                if sw is not None:
+                    delta += 0.08 * sw * min(w, 2.0)
+                    matched_tags.append(f"style:{tag}")
+            elif axis == "property":
+                pw = prop_w.get(tag)
+                if pw is None:
+                    for wk, wv in prop_w.items():
+                        if min(len(wk), len(tag)) >= 3 and (wk in tag or tag in wk):
+                            pw = wv
+                            break
+                if pw is not None:
+                    delta += 0.06 * pw * min(w, 2.0)
+                    matched_tags.append(f"prop:{tag}")
+            elif axis == "structure":
+                stw = struct_w.get(tag)
+                if stw is not None:
+                    delta += 0.04 * stw * min(w, 2.0)
+        delta += max(-0.15, min(0.15, rollups_by_loop.get(lid_i, 0.0) * 0.1))
+        if delta != 0.0 or matched_tags:
+            cand["score"] = round(float(cand.get("score", 0.0)) + delta, 4)
+            cand["steering_delta"] = round(delta, 4)
+            if matched_tags:
+                cand["matched_steering_tags"] = sorted(set(matched_tags))[:6]
+            applied = True
+    return applied
+
 def plan_track(
     payload: dict[str, Any],
     default_goal_profile: str = "balanced",
@@ -568,6 +741,13 @@ def plan_track(
     context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
 
     goal_profile = str(project.get("goal_profile") or default_goal_profile or "balanced").strip().lower()
+    profile_id = str(
+        payload.get("profile_id")
+        or project.get("profile_id")
+        or context.get("profile_id")
+        or ""
+    ).strip()
+    steering = _load_steering_profile(db_path=db_path, profile_id=profile_id or None)
     rng = random.Random(seed)
     learned_scores = _get_learned_pattern_scores(db_path=db_path)
 
@@ -589,6 +769,7 @@ def plan_track(
             )
             for i in range(variant_count)
         ]
+        steering_applied = _score_candidates_with_steering(db_path=db_path, candidates=candidates, steering=steering)
         candidates.sort(key=lambda c: float(c.get("score", 0.0)), reverse=True)
         for rank_idx, cand in enumerate(candidates):
             cand["candidate_id"] = f"cand_{rank_idx + 1:02d}"
@@ -601,8 +782,12 @@ def plan_track(
         "brain_meta": {
             "engine": "synapsBrain",
             "goal_profile": goal_profile,
+            "profile_id": steering["profile_id"] if steering else (profile_id or None),
+            "steering_applied": bool(locals().get("steering_applied", False)),
+            "preserve_module_preset": bool(steering["preserve_preset"]) if steering else True,
             "decision_id": f"dec_{seed}_{int(time.time())}",
         },
+        "param_hints": _load_param_hints(db_path, candidates),
         "candidates": candidates,
     }
     if structure_plan is not None:

@@ -9,6 +9,11 @@ import time
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import importlib.util as _ilu
+_tta_path = Path(__file__).resolve().parent / 'track_telemetry_admin.py'
+_tta_spec = _ilu.spec_from_file_location('track_telemetry_admin', _tta_path)
+tta = _ilu.module_from_spec(_tta_spec)
+_tta_spec.loader.exec_module(tta)
 import sys
 
 SRC_DIR = Path(__file__).resolve().parent
@@ -2872,6 +2877,125 @@ if (typeof refreshAll === 'function') {
 loadScenariosEditor();
 
 </script>
+
+<section class="tab-panel" id="tab-telemetry">
+  <div class="card">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+      <button class="btn" id="telRefreshBtn">Refresh</button>
+      <button class="btn" id="telCleanupBtn">Cleanup Smoke Data</button>
+      <button class="btn" id="telSeedBtn">Seed Tags from Loops</button>
+      <span id="telStatus" style="font-family:monospace;opacity:.85;"></span>
+    </div>
+    <div id="telCounts" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-family:monospace;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div>
+        <label>Profile ID</label>
+        <select id="telProfileSelect" style="width:100%;margin-bottom:8px;"></select>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">
+          <label>BPM Min <input id="telBpmMin" type="number" step="0.5"></label>
+          <label>BPM Target <input id="telBpmTarget" type="number" step="0.5"></label>
+          <label>BPM Max <input id="telBpmMax" type="number" step="0.5"></label>
+          <label>Explore <input id="telExplore" type="number" step="0.01" min="0" max="1"></label>
+          <label>Wildcard <input id="telWildcard" type="number" step="0.01" min="0" max="1"></label>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:18px;">
+            <input id="telPreserve" type="checkbox"> Preserve Preset
+          </label>
+        </div>
+        <label>Full Profile JSON (style/property/structure weights, exclude_tags, host_policy)</label>
+        <textarea id="telProfileJson" rows="16" style="width:100%;font-family:monospace;font-size:12px;"></textarea>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+          <button class="btn primary" id="telSaveProfileBtn">Save Profile + Sync TRACK</button>
+        </div>
+      </div>
+      <div>
+        <h4 style="margin:0 0 6px 0;">Take Rollups (Top 50)</h4>
+        <pre id="telRollups" style="max-height:200px;overflow:auto;font-size:11px;"></pre>
+        <h4 style="margin:10px 0 6px 0;">Param Biases (EWMA)</h4>
+        <pre id="telBiases" style="max-height:140px;overflow:auto;font-size:11px;"></pre>
+        <h4 style="margin:10px 0 6px 0;">Recent Events</h4>
+        <pre id="telEvents" style="max-height:160px;overflow:auto;font-size:11px;"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+(function(){
+  let telData = null;
+  function renderProfileEditor(p){
+    if(!p) return;
+    const cfg = p.config || {};
+    const bpm = cfg.bpm || {};
+    const exp = cfg.exploration || {};
+    const hp = cfg.host_policy || {};
+    document.getElementById('telBpmMin').value = bpm.min ?? p.bpm_min ?? 124;
+    document.getElementById('telBpmTarget').value = bpm.target ?? p.bpm_target ?? 130;
+    document.getElementById('telBpmMax').value = bpm.max ?? p.bpm_max ?? 134;
+    document.getElementById('telExplore').value = exp.explore_rate ?? p.explore_rate ?? 0.25;
+    document.getElementById('telWildcard').value = exp.wildcard_rate ?? p.wildcard_rate ?? 0.15;
+    document.getElementById('telPreserve').checked = Boolean(hp.preserve_module_preset ?? p.preserve_preset);
+    document.getElementById('telProfileJson').value = JSON.stringify(cfg, null, 2);
+  }
+  async function loadTelemetry(){
+    const res = await fetch('/api/telemetry/overview', {cache:'no-store'});
+    telData = await res.json();
+    const c = telData.counts || {};
+    document.getElementById('telCounts').innerHTML = Object.entries(c).map(([k,v]) => `<span>${k}: <b>${v}</b></span>`).join(' · ');
+    const sel = document.getElementById('telProfileSelect');
+    const prev = sel.value;
+    sel.innerHTML = (telData.profiles || []).map(p => `<option value="${p.profile_id}">${p.profile_id}</option>`).join('');
+    if(prev && (telData.profiles || []).some(p => p.profile_id === prev)) sel.value = prev;
+    const cur = (telData.profiles || []).find(p => p.profile_id === sel.value) || (telData.profiles || [])[0];
+    renderProfileEditor(cur);
+    document.getElementById('telRollups').textContent = JSON.stringify(telData.rollups || [], null, 2);
+    document.getElementById('telBiases').textContent = JSON.stringify(telData.param_biases || [], null, 2);
+    document.getElementById('telEvents').textContent = JSON.stringify(telData.events || [], null, 2);
+  }
+  document.getElementById('telRefreshBtn')?.addEventListener('click', loadTelemetry);
+  document.getElementById('telProfileSelect')?.addEventListener('change', (e) => {
+    const cur = (telData?.profiles || []).find(p => p.profile_id === e.target.value);
+    renderProfileEditor(cur);
+  });
+  document.getElementById('telSaveProfileBtn')?.addEventListener('click', async () => {
+    const cfg = JSON.parse(document.getElementById('telProfileJson').value || '{}');
+    cfg.profile_id = document.getElementById('telProfileSelect').value || cfg.profile_id;
+    cfg.bpm = Object.assign({}, cfg.bpm || {}, {
+      min: Number(document.getElementById('telBpmMin').value),
+      target: Number(document.getElementById('telBpmTarget').value),
+      max: Number(document.getElementById('telBpmMax').value),
+    });
+    cfg.exploration = Object.assign({}, cfg.exploration || {}, {
+      explore_rate: Number(document.getElementById('telExplore').value),
+      wildcard_rate: Number(document.getElementById('telWildcard').value),
+    });
+    cfg.host_policy = Object.assign({}, cfg.host_policy || {}, {
+      preserve_module_preset: document.getElementById('telPreserve').checked,
+    });
+    const r = await fetch('/api/telemetry/profile', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({config: cfg, sync_track_config: true})
+    });
+    const out = await r.json();
+    document.getElementById('telStatus').textContent = JSON.stringify(out);
+    await loadTelemetry();
+  });
+  document.getElementById('telCleanupBtn')?.addEventListener('click', async () => {
+    const r = await fetch('/api/telemetry/cleanup-smoke', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
+    });
+    const out = await r.json();
+    document.getElementById('telStatus').textContent = JSON.stringify(out);
+    await loadTelemetry();
+  });
+  document.getElementById('telSeedBtn')?.addEventListener('click', async () => {
+    const r = await fetch('/api/telemetry/seed-tags', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    const out = await r.json();
+    document.getElementById('telStatus').textContent = JSON.stringify(out);
+    await loadTelemetry();
+  });
+  document.querySelector('[data-tab="telemetry"]')?.addEventListener('click', loadTelemetry);
+})();
+</script>
+
 </body>
 </html>
 """
@@ -3701,6 +3825,8 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 self._send_json(200, {"plugins": backend.list_generator_plugins()})
             elif parsed.path == "/api/scenarios":
                 self._send_json(200, {"scenarios": backend.list_scenarios()})
+            elif parsed.path == "/api/telemetry/overview":
+                self._send_json(200, tta.get_overview())
             elif parsed.path == "/api/top-hits":
                 limit = int((qs.get("limit") or ["25"])[0])
                 role = str((qs.get("role") or [""])[0])
@@ -3781,6 +3907,15 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                     self._send_json(200, res)
                 except Exception as exc:
                     self._send_json(400, {"ok": False, "error": str(exc)})
+            elif parsed.path == "/api/telemetry/profile":
+                code, out = tta.save_profile(body)
+                self._send_json(code, out)
+            elif parsed.path == "/api/telemetry/seed-tags":
+                code, out = tta.seed_take_tags_from_loops()
+                self._send_json(code, out)
+            elif parsed.path == "/api/telemetry/cleanup-smoke":
+                code, out = tta.cleanup_smoke(body)
+                self._send_json(code, out)
             elif parsed.path == "/api/worker/batch":
                 raw_iters = body.get("iterations")
                 iters = int(raw_iters) if raw_iters is not None and str(raw_iters).strip() != "" else None

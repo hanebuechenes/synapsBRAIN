@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 from storage import BrainStorage
 from worker import BrainEngine
 from track_planner import plan_track
+from track_telemetry import ingest_telemetry_batch
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -331,6 +332,9 @@ class BrainHub:
                         float(data.get("intensity", 0.75) or 0.75),
                     )
                     self._send_json(200, {"last_event": ev})
+                elif path == "/v1/telemetry/batch":
+                    status_code, out = ingest_telemetry_batch(data)
+                    self._send_json(status_code, out)
                 elif path == "/api/track/plan":
                     status_code, out = plan_track(data, default_goal_profile=hub.engine.goal_profile)
                     if status_code == 200 and out.get("status") == "ok":
