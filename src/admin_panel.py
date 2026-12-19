@@ -2155,6 +2155,46 @@ function switchTab(tabName) {
     }
 
 
+
+async function toggleLaneLock(bundleId, laneId, nextLocked) {
+  await fetch('/api/track/automation/flags', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({bundle_id: bundleId, lane_id: laneId, locked: !!nextLocked})
+  });
+  if (typeof refreshLoops === 'function') await refreshLoops();
+  else if (typeof loadLoops === 'function') await loadLoops();
+}
+async function toggleLaneMute(bundleId, laneId, nextEnabled) {
+  await fetch('/api/track/automation/flags', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({bundle_id: bundleId, lane_id: laneId, enabled: !!nextEnabled})
+  });
+  if (typeof refreshLoops === 'function') await refreshLoops();
+  else if (typeof loadLoops === 'function') await loadLoops();
+}
+function renderAutomationLanesHtml(row) {
+  const auto = row && row.automation;
+  const subs = (auto && auto.sub_tracks) || [];
+  if (!subs.length) return '';
+  const bid = String(auto.bundle_id || '');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return '<div class="auto-lanes" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">' + subs.map(s => {
+    const lid = String(s.lane_id || '');
+    const role = esc(s.track_role || '');
+    const param = esc(s.param_key || '');
+    const locked = !!s.locked;
+    const enabled = s.enabled !== false;
+    const fb = s.latest_feedback ? `fb:${esc(s.latest_feedback.score ?? s.latest_feedback.status ?? 'ok')}` : (enabled ? 'on' : 'muted');
+    return `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:6px;border:1px solid ${locked ? '#f59e0b' : '#334155'};background:#0f172a;font-size:11px;">` +
+      `<span>${esc(lid)}</span><span style="color:#94a3b8;">[${role}:${param} · ${fb}]</span>` +
+      `<button type="button" onclick="toggleLaneLock('${esc(bid)}','${esc(lid)}',${!locked})">${locked ? 'unlock' : 'lock'}</button>` +
+      `<button type="button" onclick="toggleLaneMute('${esc(bid)}','${esc(lid)}',${!enabled})">${enabled ? 'mute' : 'unmute'}</button>` +
+      `</span>`;
+  }).join('') + '</div>';
+}
+
     async function refreshLoops() {
       const ltype = encodeURIComponent(document.getElementById('loopFilterType')?.value || '');
       const style = encodeURIComponent(document.getElementById('loopFilterStyle')?.value || '');
