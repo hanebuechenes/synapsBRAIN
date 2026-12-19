@@ -833,32 +833,55 @@ class BrainAdminBackend:
             from automation_lanes import query_track_automation
         except Exception:
             return rows
+        bundle_by_loop = {}
+        try:
+            conn = sqlite3.connect(str(db_path), timeout=10.0)
+            conn.row_factory = sqlite3.Row
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(track_bundles)").fetchall()}
+            role_cols = [c for c in ("rhythm_loop_id", "bass_loop_id", "harmonic_loop_id", "control_loop_id") if c in cols]
+            if "bundle_id" in cols and role_cols:
+                order_expr = "COALESCE(bundle_score, 0) DESC, COALESCE(updated_at, 0) DESC" if {"bundle_score", "updated_at"} <= cols else "rowid DESC"
+                q_sql = f"SELECT bundle_id, {', '.join(role_cols)} FROM track_bundles ORDER BY {order_expr}"
+                for r in conn.execute(q_sql):
+                    bid = str(r["bundle_id"] or "").strip()
+                    if not bid:
+                        continue
+                    for rc in role_cols:
+                        lid = r[rc]
+                        if lid is not None and str(lid) not in bundle_by_loop:
+                            bundle_by_loop[str(lid)] = bid
+            conn.close()
+        except Exception:
+            pass
+        lane_cache = {}
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            bid = row.get('bundle_id') or row.get('source_bundle_id') or row.get('loop_id')
+            bid = row.get("bundle_id") or row.get("source_bundle_id")
+            if not bid and row.get("id") is not None:
+                bid = bundle_by_loop.get(str(row.get("id")))
             if not bid:
                 continue
-            try:
-                q = query_track_automation(db_path, bundle_id=str(bid))
-                subs = q.get('sub_tracks') or []
-                row['automation'] = {
-                    'bundle_id': str(bid),
-                    'sub_tracks': [
+            bid = str(bid)
+            if bid not in lane_cache:
+                try:
+                    q = query_track_automation(db_path, bundle_id=bid)
+                    subs = q.get("sub_tracks") or []
+                    lane_cache[bid] = [
                         {
-                            'lane_id': s.get('lane_id'),
-                            'track_role': s.get('track_role'),
-                            'param_key': s.get('param_key'),
-                            'locked': bool(s.get('locked')),
-                            'muted': bool(s.get('muted')),
-                            'enabled': bool(s.get('enabled', not s.get('muted'))),
-                            'latest_feedback': s.get('latest_feedback'),
+                            "lane_id": s.get("lane_id"),
+                            "track_role": s.get("track_role"),
+                            "param_key": s.get("param_key"),
+                            "locked": bool(s.get("locked")),
+                            "muted": bool(s.get("muted")),
+                            "enabled": bool(s.get("enabled", not s.get("muted"))),
+                            "latest_feedback": s.get("latest_feedback"),
                         }
                         for s in subs
-                    ],
-                }
-            except Exception:
-                row['automation'] = {'bundle_id': str(bid), 'sub_tracks': []}
+                    ]
+                except Exception:
+                    lane_cache[bid] = []
+            row["automation"] = {"bundle_id": bid, "sub_tracks": lane_cache[bid]}
         return rows
 
     def get_loops_overview(self, style: str = "", loop_type: str = "", limit: int = 50) -> dict[str, Any]:
