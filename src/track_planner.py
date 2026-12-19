@@ -238,6 +238,52 @@ def _load_admin_cfg() -> dict:
         pass
     return {}
 
+
+def _resolve_manifest_loop_ids(db_path: Path, manifest_source: str, bundle_id: str | None = None, style: str | None = None) -> list[int]:
+    ms = (manifest_source or "live").strip().lower()
+    if ms not in ("bundles", "dub64"):
+        return []
+    mfile = Path("/opt/synapsBrain/data/dub_techno_64_manifest.json") if ms == "dub64" else Path("/opt/synapsBrain/data/synapslabs_bundles_manifest.json")
+    if not mfile.exists():
+        return []
+    try:
+        data = json.loads(mfile.read_text(encoding="utf-8"))
+        bundles = data.get("bundles") or []
+    except Exception:
+        return []
+    target_ids: list[str] = []
+    if bundle_id:
+        target_ids = [bundle_id.strip()]
+    else:
+        for b in bundles:
+            if not isinstance(b, dict):
+                continue
+            bid = str(b.get("bundle_id") or "").strip()
+            bst = str(b.get("style") or "").strip().lower()
+            if bid and (not style or bst == style):
+                target_ids.append(bid)
+        if not target_ids:
+            target_ids = [str(b.get("bundle_id") or "").strip() for b in bundles if isinstance(b, dict) and b.get("bundle_id")]
+    if not target_ids:
+        return []
+    loop_ids: list[int] = []
+    try:
+        conn = sqlite3.connect(str(db_path))
+        ph = ",".join("?" for _ in target_ids)
+        rows = conn.execute(
+            f"SELECT rhythm_loop_id, bass_loop_id, harmonic_loop_id, control_loop_id FROM track_bundles WHERE bundle_id IN ({ph})",
+            target_ids,
+        ).fetchall()
+        conn.close()
+        for r in rows:
+            for lid in r:
+                if lid is not None and int(lid) not in loop_ids:
+                    loop_ids.append(int(lid))
+    except Exception:
+        return []
+    return loop_ids
+
+
 def _select_db_loop(
     *,
     db_path: Path,
@@ -247,6 +293,8 @@ def _select_db_loop(
     idx: int,
     seed: int = 0,
     target_bars: int | None = None,
+    manifest_source: str = "live",
+    bundle_id: str | None = None,
 ) -> dict[str, Any] | None:
     cfg = _load_admin_cfg()
     q_limit = max(16, min(500, int(cfg.get("selector_query_limit", 64) or 64)))
@@ -271,6 +319,11 @@ def _select_db_loop(
                 limit=q_limit,
             )
         if matches:
+            m_ids = set(_resolve_manifest_loop_ids(db_path, manifest_source, bundle_id, style))
+            if m_ids:
+                m_filtered = [r for r in matches if int(r.get("id") or r.get("loop_id") or -1) in m_ids]
+                if m_filtered:
+                    matches = m_filtered
             def _score_loop(rec: dict[str, Any]) -> tuple[float, float, int]:
                 rec_bpm = float(rec.get("bpm") or bpm)
                 bpm_diff = abs(rec_bpm - bpm)
@@ -528,6 +581,8 @@ def _generate_single_candidate(
         idx=idx,
         seed=int(seed),
         target_bars=bars,
+        manifest_source=str(project.get("manifest_source") or "live"),
+        bundle_id=str(project.get("bundle_id") or "").strip() or None,
     )
     loop_bonus = 0.0
     if picked_loop is not None:
