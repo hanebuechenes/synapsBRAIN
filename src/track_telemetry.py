@@ -93,7 +93,7 @@ def ingest_telemetry_batch(
                         (module_name,),
                     ).fetchone()
                     if row is None:
-                        module_name = None
+                        module_name = f"unregistered:{module_name}"
 
             ctx = ev.get("context") if isinstance(ev.get("context"), dict) else {}
             payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}

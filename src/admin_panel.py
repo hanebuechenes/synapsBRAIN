@@ -62,7 +62,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "promote_min_score": 0.0,
     "pattern_interval_sec": 2.0,
     "keep_decisions": 2500,
-    "default_profile": "hypnotic",
+    "default_profile": "hypnotic_techno",
     "seed_mode": "random",
     "selection_mode": "diverse",
     "loop_selector_enabled": 1,
@@ -126,7 +126,7 @@ class BrainAdminBackend:
         merged["min_keep_reward"] = float(merged.get("min_keep_reward", 0.0))
         merged["pattern_batch_size"] = max(50, min(10000, int(merged.get("pattern_batch_size", 600))))
         merged["pattern_interval_sec"] = max(0.1, min(60.0, float(merged.get("pattern_interval_sec", 2.0))))
-        merged["default_profile"] = str(merged["default_profile"] or "hypnotic").strip()
+        merged["default_profile"] = str(merged["default_profile"] or "hypnotic_techno").strip()
         if str(merged.get("seed_mode", "")) not in {"random", "salt_step", "seq"}:
             merged["seed_mode"] = "random"
         if str(merged.get("selection_mode", "")) not in {"diverse", "random", "top_reward"}:
@@ -616,7 +616,7 @@ class BrainAdminBackend:
                     continue
                 base_key = str(item.get("base_key") or "F").strip()
                 base_scale = str(item.get("base_scale") or "minor").strip()
-                profile = str(item.get("profile") or "hypnotic").strip()
+                profile = str(item.get("profile") or "hypnotic_techno").strip()
                 base_bpm = float(item.get("base_bpm") if item.get("base_bpm") is not None else 128.0)
                 enabled = 1 if bool(item.get("enabled", True)) else 0
                 sort_order = int(item.get("sort_order") if item.get("sort_order") is not None else idx)
