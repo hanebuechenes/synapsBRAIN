@@ -1,7 +1,7 @@
 {
   "schema_version": "synaps.labs_manifest.v1",
   "profile": "dub_techno_64",
-  "generated_at": 1797681963,
+  "generated_at": 1797686576,
   "bundles": [
     {
       "bundle_id": "bnd_64b_6519_6323_6700_4",
