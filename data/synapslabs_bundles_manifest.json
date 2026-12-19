@@ -1,6 +1,6 @@
 {
   "schema_version": "synaps.labs_manifest.v1",
-  "generated_at": 1797677339,
+  "generated_at": 1797681963,
   "bundles": [
     {
       "bundle_id": "bnd_64b_6723_6439_5969_1",
@@ -276,6 +276,24 @@
       ]
     },
     {
+      "bundle_id": "bnd_64b_7206_5765_6753_6",
+      "bars": 64,
+      "bpm": 128.0,
+      "style": "hypnotic",
+      "score": 0.9421,
+      "deterministic_hash": "d2d8831496f35a82",
+      "automation_lanes": []
+    },
+    {
+      "bundle_id": "bnd_64b_7366_5992_7128_1",
+      "bars": 64,
+      "bpm": 128.0,
+      "style": "hypnotic",
+      "score": 0.938,
+      "deterministic_hash": "2f5328c36f477af4",
+      "automation_lanes": []
+    },
+    {
       "bundle_id": "bnd_16b_6492_6410_6504_5",
       "bars": 16,
       "bpm": 128.0,
@@ -358,24 +376,6 @@
       "style": "industrial_techno",
       "score": 0.9221,
       "deterministic_hash": "6879ae56e41158e6",
-      "automation_lanes": []
-    },
-    {
-      "bundle_id": "bnd_32b_6765_5759_6689_1",
-      "bars": 32,
-      "bpm": 130.0,
-      "style": "kinetic",
-      "score": 0.9216,
-      "deterministic_hash": "0f8f62ebc0daefa2",
-      "automation_lanes": []
-    },
-    {
-      "bundle_id": "bnd_32b_6497_6428_6504_7",
-      "bars": 32,
-      "bpm": 128.0,
-      "style": "industrial_techno",
-      "score": 0.9123,
-      "deterministic_hash": "572e52d1ad46bf34",
       "automation_lanes": []
     }
   ]

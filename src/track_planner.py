@@ -383,7 +383,16 @@ def _map_loop_events_to_pattern(
     role: str,
     is_pitched: bool,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    raw_events = loop_rec.get("events") or []
+    raw_events = loop_rec.get("events")
+    if not raw_events and loop_rec.get("payload_json"):
+        try:
+            import json as _json
+            _payload = _json.loads(loop_rec["payload_json"]) if isinstance(loop_rec["payload_json"], str) else loop_rec["payload_json"]
+            if isinstance(_payload, dict):
+                raw_events = _payload.get("events") or []
+        except Exception:
+            raw_events = []
+    raw_events = raw_events or []
     total_steps = max(1, bars * steps_per_bar)
     src_spb = max(1, int(loop_rec.get("steps_per_bar") or 16))
     scale_scale_ratio = float(steps_per_bar) / float(src_spb)
@@ -600,6 +609,19 @@ def _generate_single_candidate(
     )
     loop_bonus = 0.0
     if picked_loop is not None:
+        loop_type = str(picked_loop.get("loop_type") or "").strip().lower()
+        loop_name = str(picked_loop.get("name") or "").strip().lower()
+        drum_name_tokens = ("kick", "hat", "snare", "clap", "perc", "drum", "tom", "cymbal")
+        pitched_name_tokens = ("melody", "chord", "stab", "arp", "lead", "pad", "synth", "bass", "hook")
+        has_drum_name = any(tok in loop_name for tok in drum_name_tokens)
+        has_pitched_name = any(tok in loop_name for tok in pitched_name_tokens)
+        loop_is_unpitched = (
+            has_drum_name
+            or loop_type in ("drum", "perc", "kick", "hat", "snare")
+            or (loop_type == "rhythm" and not has_pitched_name)
+        )
+        eff_is_pitched = False if loop_is_unpitched else is_pitched
+        eff_role = "rhythm" if loop_is_unpitched else role
         loop_steps, loop_notes = _map_loop_events_to_pattern(
             picked_loop,
             bars=bars,
@@ -607,12 +629,16 @@ def _generate_single_candidate(
             ticks_per_step=ticks_per_step,
             key=key,
             scale=scale,
-            role=role,
-            is_pitched=is_pitched,
+            role=eff_role,
+            is_pitched=eff_is_pitched,
         )
         if loop_steps:
             steps = loop_steps
-            notes = loop_notes
+            if loop_is_unpitched:
+                notes = []
+            elif loop_notes:
+                notes = loop_notes
+                notes = loop_notes
             loop_bonus = 0.04
 
     sig_tag = (
@@ -632,12 +658,22 @@ def _generate_single_candidate(
         f"({bars} Bars, {len(steps)} Steps, {len(notes)} Notes, Profil={goal_profile}{bias_suffix})"
     )
 
+    _voice_dsp = _resolve_voice_dsp(
+        Path(DEFAULT_DB_PATH),
+        role=eff_role if picked_loop is not None else role,
+        style=str((project or {}).get("style") or "") if "project" in locals() else "",
+        pattern_sig=pattern_sig,
+        loop_name=(picked_loop or {}).get("name", ""),
+        loop_is_unpitched=bool(picked_loop is not None and loop_is_unpitched),
+    )
     return {
         "candidate_id": f"cand_{idx + 1:02d}",
         "score": score,
         "seed": int(seed) + idx,
         "summary": summary,
-        "source_loop_id": picked_loop["id"] if picked_loop is not None else None,
+        "source_loop_id": picked_loop["id"] if picked_loop is not None else None,        "suggested_module": _voice_dsp[0],
+        "suggested_preset": _voice_dsp[1],
+        "dsp_match_source": _voice_dsp[2],
         "pattern": {
             "bars": bars,
             "steps_per_bar": steps_per_bar,
@@ -647,6 +683,98 @@ def _generate_single_candidate(
         },
     }
 
+
+
+# --- VOICE_DSP_RESOLVER ---
+def _resolve_voice_dsp(
+    db_path: Path,
+    *,
+    role: str,
+    style: str,
+    pattern_sig: str,
+    loop_name: str,
+    loop_is_unpitched: bool,
+) -> tuple[str | None, str | None, str]:
+    lname = (loop_name or "").lower()
+    if loop_is_unpitched:
+        if "kick" in lname:
+            voice_role = "kick"
+        elif "hat" in lname or "cymbal" in lname:
+            voice_role = "hat"
+        elif "snare" in lname or "clap" in lname:
+            voice_role = "perc"
+        else:
+            voice_role = "perc"
+    else:
+        voice_role = role or "dub_chord"
+
+    try:
+        conn = sqlite3.connect(str(db_path))
+        conn.row_factory = sqlite3.Row
+        try:
+            # 1. Bevorzugt bewaehrte WAV-Evaluierungen fuer exakt dieselbe Signatur/Rolle
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(wav_evaluations)")}
+            if "dsp_module" in cols:
+                row = conn.execute(
+                    """
+                    SELECT w.dsp_module, AVG(COALESCE(w.reward_score, 0.0)) AS avg_r
+                    FROM wav_evaluations w
+                    JOIN dsp_module_registry m ON m.module_name = w.dsp_module
+                    WHERE m.quarantined = 0
+                      AND (? != '' AND w.pattern_sig = ?)
+                    GROUP BY w.dsp_module
+                    ORDER BY avg_r DESC
+                    LIMIT 1
+                    """,
+                    (pattern_sig, pattern_sig),
+                ).fetchone()
+                if row and row["dsp_module"]:
+                    mod = str(row["dsp_module"])
+                    preset = _pick_registry_preset(conn, mod)
+                    return mod, preset, "wav_eval_sig"
+
+            # 2. Fallback: Registry nach Rolle und Style filtern
+            mods = conn.execute(
+                "SELECT module_name, roles_json, presets_json FROM dsp_module_registry WHERE quarantined = 0"
+            ).fetchall()
+            import json as _json
+            best_mod = None
+            best_presets = []
+            for m in mods:
+                roles = _json.loads(m["roles_json"] or "[]")
+                if voice_role in roles or (voice_role == "perc" and "hat" in roles):
+                    best_mod = str(m["module_name"])
+                    best_presets = _json.loads(m["presets_json"] or "[]")
+                    if voice_role in roles:
+                        break
+            if best_mod:
+                preset = best_presets[0] if best_presets else None
+                return best_mod, preset, "registry_role"
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
+    fallback_map = {
+        "kick": ("deep_kick", "trench_sub_hammer"),
+        "hat": ("deep_hat", "tight_closed_trench"),
+        "perc": ("deep_perc", "dub_rim_ping"),
+        "bass": ("deep_sub", "abyss_sine_foundation"),
+        "dub_chord": ("dub_chord", "berlin_keller_m7_stab"),
+    }
+    mod, preset = fallback_map.get(voice_role, ("dub_chord", None))
+    return mod, preset, "static_fallback"
+
+def _pick_registry_preset(conn, module_name: str) -> str | None:
+    import json as _json
+    row = conn.execute(
+        "SELECT presets_json FROM dsp_module_registry WHERE module_name = ?",
+        (module_name,),
+    ).fetchone()
+    if not row:
+        return None
+    presets = _json.loads(row["presets_json"] or "[]")
+    return presets[0] if presets else None
 
 # --- STEERING_TAG_SCORING_HELPER ---
 def _load_steering_profile(db_path: Path, profile_id: str | None) -> dict[str, Any] | None:
