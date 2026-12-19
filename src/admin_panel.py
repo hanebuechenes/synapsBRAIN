@@ -827,6 +827,40 @@ class BrainAdminBackend:
         self.save_config({"active_styles": active})
         return self.get_styles_state()
 
+    @staticmethod
+    def _attach_loop_automation(db_path, rows):
+        try:
+            from automation_lanes import query_track_automation
+        except Exception:
+            return rows
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            bid = row.get('bundle_id') or row.get('source_bundle_id') or row.get('loop_id')
+            if not bid:
+                continue
+            try:
+                q = query_track_automation(db_path, bundle_id=str(bid))
+                subs = q.get('sub_tracks') or []
+                row['automation'] = {
+                    'bundle_id': str(bid),
+                    'sub_tracks': [
+                        {
+                            'lane_id': s.get('lane_id'),
+                            'track_role': s.get('track_role'),
+                            'param_key': s.get('param_key'),
+                            'locked': bool(s.get('locked')),
+                            'muted': bool(s.get('muted')),
+                            'enabled': bool(s.get('enabled', not s.get('muted'))),
+                            'latest_feedback': s.get('latest_feedback'),
+                        }
+                        for s in subs
+                    ],
+                }
+            except Exception:
+                row['automation'] = {'bundle_id': str(bid), 'sub_tracks': []}
+        return rows
+
     def get_loops_overview(self, style: str = "", loop_type: str = "", limit: int = 50) -> dict[str, Any]:
         type_counts: Counter[str] = Counter()
         style_counts: Counter[str] = Counter()
@@ -885,6 +919,7 @@ class BrainAdminBackend:
                         d["is_anchor"] = int(d.get("is_anchor") or 0)
                         rows_out.append(d)
 
+        rows_out = self._attach_loop_automation(str(self.db_path), rows_out)
         return {
             "total_loops": total_loops,
             "by_type": [{"loop_type": k, "count": v} for k, v in type_counts.most_common()],
