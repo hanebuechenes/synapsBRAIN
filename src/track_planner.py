@@ -319,11 +319,25 @@ def _select_db_loop(
                 limit=q_limit,
             )
         if matches:
-            m_ids = set(_resolve_manifest_loop_ids(db_path, manifest_source, bundle_id, style))
+            m_ids = _resolve_manifest_loop_ids(db_path, manifest_source, bundle_id, style)
             if m_ids:
-                m_filtered = [r for r in matches if int(r.get("id") or r.get("loop_id") or -1) in m_ids]
+                m_set = set(m_ids)
+                m_filtered = [r for r in matches if int(r.get("id") or r.get("loop_id") or -1) in m_set]
                 if m_filtered:
                     matches = m_filtered
+                else:
+                    try:
+                        conn = sqlite3.connect(str(db_path))
+                        conn.row_factory = sqlite3.Row
+                        ph = ",".join("?" for _ in m_ids)
+                        rows = conn.execute(f"SELECT * FROM loops WHERE id IN ({ph})", m_ids).fetchall()
+                        conn.close()
+                        by_id = {int(dict(r).get("id") or -1): dict(r) for r in rows}
+                        ordered = [by_id[lid] for lid in m_ids if lid in by_id]
+                        if ordered:
+                            return ordered[int(idx) % len(ordered)]
+                    except Exception:
+                        pass
             def _score_loop(rec: dict[str, Any]) -> tuple[float, float, int]:
                 rec_bpm = float(rec.get("bpm") or bpm)
                 bpm_diff = abs(rec_bpm - bpm)
