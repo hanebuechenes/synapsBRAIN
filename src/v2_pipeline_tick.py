@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import inspect
+
 import json
 import sys
 import time
@@ -22,6 +24,18 @@ def run_tick(db_path: str = "/opt/synapsBrain/data/synaps_brain.db") -> dict:
     i_res = run_interlock_matching(db_path, limit_loops=160)
     b_res = solve_bundles(db_path, limit_bundles=24, annealing_steps=200)
     p_res = generate_proposals_for_bundles(db_path, limit_bundles=12)
+    export_manifest_res = None
+    try:
+        sig = inspect.signature(export_manifest)
+        params = sig.parameters
+        if "db_path" in params:
+            export_manifest_res = export_manifest(db_path=db_path)
+        elif len(params) == 0:
+            export_manifest_res = export_manifest()
+        else:
+            export_manifest_res = export_manifest(db_path)
+    except Exception as exc:
+        export_manifest_res = {"ok": False, "error": str(exc)}
     return {
         "ok": True,
         "elapsed_sec": round(time.time() - t0, 2),
