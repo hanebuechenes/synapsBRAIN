@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SynapsLabs · synapsBrain Console</title>
+  <link rel="stylesheet" href="/css/synaps.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>SynapsLabs</strong> <span class="muted">· synapsBrain Console</span></div>
+    <nav class="tabs" id="navTabs">
+      <button data-tab="overview" class="active">Übersicht</button>
+      <button data-tab="workers">Worker</button>
+      <button data-tab="loops">Loops &amp; Bars</button>
+      <button data-tab="wavs">WAVs &amp; Module</button>
+      <button data-tab="config">Konfiguration</button>
+    </nav>
+    <button id="btnRefreshNow" class="btn">Aktualisieren</button>
+  </header>
+  <main class="container" id="appRoot"></main>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

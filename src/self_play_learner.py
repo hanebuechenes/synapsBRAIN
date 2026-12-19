@@ -31,7 +31,7 @@ from storage import BrainStorage
 from module_registry import ModuleRegistry
 from feature_tensor_tagger import extract_wide_tensor_and_features, generate_style_and_feeling_tags
 from track_planner import plan_track
-from loop_analyzer import ALL_STYLES, analyze_symbolic_loop, generate_and_save_loop, ensure_loops_schema
+from loop_analyzer import ALL_STYLES, analyze_symbolic_loop, generate_and_save_loop, ensure_loops_schema, promote_top_candidates_to_loops
 
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "synaps_brain.db"
@@ -734,7 +734,7 @@ def passes_symbolic_precheck(
     ppqn: int = 96,
 ) -> tuple[bool, str, dict[str, Any]]:
     """Symbolischer/MIDI-Gate vor dem Audio-Render."""
-    bars = max(1, min(16, int(pattern.get("bars", 4) or 4)))
+    bars = max(1, min(64, int(pattern.get("bars", 4) or 4)))
     spb = max(4, min(64, int(pattern.get("steps_per_bar", 16) or 16)))
     events = _pattern_to_symbolic_events(pattern, ppqn=ppqn, steps_per_bar=spb)
     if not events:
@@ -841,7 +841,7 @@ def curate_loops_cycle(
         for row_id, b_style, b_type, reason in candidates_to_delete:
             b_key = (b_style, b_type)
             if bucket_counts.get(b_key, 0) > max(1, int(min_per_bucket)):
-                conn.execute("DELETE FROM loops WHERE id=?", (row_id,))
+                conn.execute("DELETE FROM loops WHERE id=? AND COALESCE(is_anchor, 0) = 0", (row_id,))
                 bucket_counts[b_key] -= 1
                 if reason == "duplicate_sig":
                     deduped += 1
@@ -881,9 +881,10 @@ def curate_loops_cycle(
     }
 
     # Erst Beats/Phrasen über alle aktiven Stile aufbauen, danach Melodie/Harmonie ergänzen
+    bar_cycle = (2, 4, 8, 16)
     ordered_passes = (
-        ("beat_phrase", beat_phrase_roles, 2),
-        ("melody_harmony", melody_harmony_roles, 2),
+        ("beat_phrase", beat_phrase_roles, bar_cycle[int(time.time() // 60) % len(bar_cycle)]),
+        ("melody_harmony", melody_harmony_roles, bar_cycle[(int(time.time() // 60) + 1) % len(bar_cycle)]),
     )
     for group_name, grp_roles, grp_bars in ordered_passes:
         if generated >= max_generated_per_cycle:
@@ -915,6 +916,21 @@ def curate_loops_cycle(
                         generated += 1
                         bucket_counts[(st_name, rl_name)] = cur_cnt + 1
 
+    try:
+        import json as _json
+        cfg_file = Path("/opt/synapsBrain/data/admin_config.json")
+        cfg = _json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else {}
+        if cfg.get("promote_enabled", True):
+            promo_res = promote_top_candidates_to_loops(
+                db_path=p_db,
+                pool_limit=int(cfg.get("promote_pool_limit", 100) or 100),
+                top_k=int(cfg.get("promote_top_k", 10) or 10),
+                min_score=float(cfg.get("promote_min_score", 0.0) or 0.0),
+                existing_sigs=seen_sigs,
+            )
+            print(f"[learner] promote: {promo_res}", flush=True)
+    except Exception as exc:
+        print(f"[learner] promote error: {exc}", flush=True)
     return {
         "reanalyzed": reanalyzed,
         "deduped": deduped,

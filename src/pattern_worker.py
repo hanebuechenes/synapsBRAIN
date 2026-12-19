@@ -94,7 +94,7 @@ def generate_symbolic_pattern(rng: random.Random, idx: int) -> dict[str, Any]:
     key_name = rng.choice(KEYS)
     scale_name = rng.choice(list(SCALES.keys()))
     bpm = rng.choice([122, 124, 126, 128, 130, 132, 136])
-    bars = rng.choice([2, 4, 8])
+    bars = rng.choice([2, 4, 8, 16, 32, 64])
     steps_per_bar = 16
     total_steps = bars * steps_per_bar
 
@@ -162,6 +162,16 @@ def generate_symbolic_pattern(rng: random.Random, idx: int) -> dict[str, Any]:
                 oct_shift = rng.choice([-1, 0, 1])
             midi_note = pick_degree_midi(pool, deg, octave_shift=oct_shift) if role != "hat" else 60
             vel = int(max(45, min(127, (112 if s % 4 == 0 else 86) + rng.randint(-12, 12))))
+            next_hit = next((k for k in range(s + 1, steps_per_bar) if bar_mask[k] == 1), steps_per_bar)
+            gap = float(max(1, next_hit - s))
+            if role in {"melody", "dub_chord"}:
+                dur_steps = round(min(gap, rng.choice([0.75, 1.0, 1.5, 2.0, 4.0])), 3)
+            elif role == "bass":
+                dur_steps = round(min(gap, rng.choice([0.5, 0.75, 1.0, 1.5, 2.0])), 3)
+            elif role in {"hat", "perc"}:
+                dur_steps = 0.25 if rng.random() < 0.75 else 0.75
+            else:
+                dur_steps = 0.5
             events.append(
                 {
                     "step": step_global,
@@ -169,6 +179,9 @@ def generate_symbolic_pattern(rng: random.Random, idx: int) -> dict[str, Any]:
                     "pos_in_bar": s,
                     "midi": midi_note,
                     "vel": vel,
+                    "duration_steps": dur_steps,
+                    "gate": 1 if dur_steps >= 0.5 else 0,
+                    "accent": 1 if vel >= 108 else 0,
                     "role": role,
                 }
             )

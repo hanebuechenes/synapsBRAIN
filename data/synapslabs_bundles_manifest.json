@@ -1,0 +1,469 @@
+{
+  "schema_version": "synaps.labs_manifest.v1",
+  "generated_at": 1797666143,
+  "bundles": [
+    {
+      "bundle_id": "bnd_16b_6492_6396_6504_1",
+      "bars": 16,
+      "bpm": 128.0,
+      "style": "deep_techno",
+      "score": 0.9599,
+      "deterministic_hash": "5cd88eb4789642d2",
+      "automation_lanes": [
+        {
+          "lane_id": "lane_bnd16_bass_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "ec156996fa0ac410",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6396_6504_1_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "e2e113681d8327bb",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6396_6504_1_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "938d9ffdad7f3bdc",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6396_6504_1_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "01c60f0165bc1f1c",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6396_6504_1_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "0481719e80a65cad",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6485_6398_6502_7",
+      "bars": 16,
+      "bpm": 124.0,
+      "style": "dub_techno",
+      "score": 0.9494,
+      "deterministic_hash": "4d330d9f4459a46b",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6485_6398_6502_7_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "e2036154599a5a69",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6485_6398_6502_7_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "ebc46aff4b386046",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6485_6398_6502_7_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "6ec28584ec00b970",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6485_6398_6502_7_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "2869b52e9587d6fd",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6493_6358_6502_5",
+      "bars": 16,
+      "bpm": 124.0,
+      "style": "dub_techno",
+      "score": 0.9474,
+      "deterministic_hash": "894f7969ad366bef",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6493_6358_6502_5_bassline_resonance",
+          "track_role": "bassline",
+          "lane_hash": "0ce94ab6c072b012",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6358_6502_5_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "bcf49a5765c65a28",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6358_6502_5_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "06f60078934040e0",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6358_6502_5_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "b38a5cf098afe9d8",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6494_6428_6504_4",
+      "bars": 16,
+      "bpm": 128.0,
+      "style": "minimal_techno",
+      "score": 0.946,
+      "deterministic_hash": "3bff4b723ee10482",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6494_6428_6504_4_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "c8438655f8fa1987",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6494_6428_6504_4_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "799231dd2a65c22f",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6494_6428_6504_4_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "b83118d7ec789a54",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6494_6428_6504_4_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "d0240f800558a82d",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6503_6367_6504_1",
+      "bars": 16,
+      "bpm": 128.0,
+      "style": "hypnotic",
+      "score": 0.9438,
+      "deterministic_hash": "efc0f5cb5f1393b9",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6503_6367_6504_1_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "d03de471ed6d97c3",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6503_6367_6504_1_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "ef575d1a7fbf5cc7",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6503_6367_6504_1_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "07119f19f7844861",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6503_6367_6504_1_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "a4fe5b8feb27fa93",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6493_6439_6502_3",
+      "bars": 16,
+      "bpm": 124.0,
+      "style": "dub_techno",
+      "score": 0.939,
+      "deterministic_hash": "14f41eaebb0de612",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6493_6439_6502_3_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "f849a0b732126bad",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6439_6502_3_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "8e72667bb3d82f81",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6439_6502_3_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "18c483943ff804cd",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6439_6502_3_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "97270c33c365b87f",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6492_6410_6504_5",
+      "bars": 16,
+      "bpm": 128.0,
+      "style": "deep_techno",
+      "score": 0.9347,
+      "deterministic_hash": "2e0eb247efcadbb2",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6492_6410_6504_5_bassline_resonance",
+          "track_role": "bassline",
+          "lane_hash": "11d2d5f131457143",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6410_6504_5_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "6f73ec972db3e23a",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6410_6504_5_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "6d6a5b47b71de855",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6410_6504_5_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "ef86a5c1d84c96c9",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6489_6403_6502_5",
+      "bars": 16,
+      "bpm": 124.0,
+      "style": "dub_techno",
+      "score": 0.9321,
+      "deterministic_hash": "b4b6f5463fc19b15",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6489_6403_6502_5_bassline_resonance",
+          "track_role": "bassline",
+          "lane_hash": "f28d8bfe85006ab2",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6489_6403_6502_5_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "d22e7c591d343055",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6489_6403_6502_5_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "239147c531e41dba",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6489_6403_6502_5_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "baec3185f5401171",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6492_6438_6504_7",
+      "bars": 16,
+      "bpm": 128.0,
+      "style": "deep_techno",
+      "score": 0.9279,
+      "deterministic_hash": "562db2e744ecc430",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6492_6438_6504_7_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "8fe3ab9a947ca22a",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6438_6504_7_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "24eb6abe56f51429",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6438_6504_7_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "460232a879ba74c6",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6492_6438_6504_7_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "99141ac788355465",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6463_6403_6502_3",
+      "bars": 16,
+      "bpm": 124.0,
+      "style": "dub_techno",
+      "score": 0.9277,
+      "deterministic_hash": "4be55f1641601c55",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6463_6403_6502_3_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "a683dfa9fef87c70",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6463_6403_6502_3_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "b6d175642863881d",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6463_6403_6502_3_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "2e81528578b9ea08",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6463_6403_6502_3_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "dd9f0aa61411ba2e",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6493_6397_6504_5",
+      "bars": 16,
+      "bpm": 124.0,
+      "style": "dub_techno",
+      "score": 0.9266,
+      "deterministic_hash": "d3ab638826be207b",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6493_6397_6504_5_bassline_resonance",
+          "track_role": "bassline",
+          "lane_hash": "b9e1ffd92abddfab",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6397_6504_5_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "b45beae4c575aac2",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6397_6504_5_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "8676373c835c089b",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6493_6397_6504_5_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "efab45530afe4e36",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    },
+    {
+      "bundle_id": "bnd_16b_6506_6247_6502_3",
+      "bars": 16,
+      "bpm": 124.0,
+      "style": "chaotic",
+      "score": 0.9252,
+      "deterministic_hash": "6fb4fbeaa903b2f3",
+      "automation_lanes": [
+        {
+          "lane_id": "prop_bnd_16b_6506_6247_6502_3_bassline_cutoff",
+          "track_role": "bassline",
+          "lane_hash": "0e34041aa66a74ae",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6506_6247_6502_3_harmonic_send_delay",
+          "track_role": "harmonic",
+          "lane_hash": "6de5bfe71b82ddf3",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6506_6247_6502_3_master_bus_tilt_db",
+          "track_role": "master_bus",
+          "lane_hash": "0b25f5a98b57af3a",
+          "locked": 0,
+          "muted": 0
+        },
+        {
+          "lane_id": "prop_bnd_16b_6506_6247_6502_3_rhythm_drive_mix",
+          "track_role": "rhythm",
+          "lane_hash": "70bfa5cb8187cd1d",
+          "locked": 0,
+          "muted": 0
+        }
+      ]
+    }
+  ]
+}

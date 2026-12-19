@@ -4,6 +4,7 @@ import hashlib
 import json
 import random
 import sqlite3
+from loop_dedup import compute_content_hash, ensure_content_hash_column, find_near_duplicate
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -92,7 +93,7 @@ def analyze_symbolic_loop(
     for ev in events:
         step_val = float(ev.get("step", 0.0))
         step_idx = int(step_val) % total_steps
-        vel = float(ev.get("velocity", 96))
+        vel = float(ev.get("velocity", ev.get("vel", 96)))
         dur = float(ev.get("duration_steps", 0.5))
         note_raw = ev.get("note")
         note_val = int(note_raw) if note_raw is not None else None
@@ -254,12 +255,50 @@ def save_loop(
     conn = sqlite3.connect(str(db_path), timeout=30.0)
     try:
         ensure_loops_schema(conn)
+        ensure_content_hash_column(conn)
+        _ev = payload.get("events") if isinstance(payload, dict) and isinstance(payload.get("events"), list) else events
+        _content_hash = compute_content_hash(
+            loop_type=features.loop_type,
+            style=features.style,
+            bpm=features.bpm,
+            bars=features.bars,
+            steps_per_bar=features.steps_per_bar,
+            events=_ev,
+        )
+        _dup_id = find_near_duplicate(conn, _content_hash)
+        if _dup_id is not None:
+            row = conn.execute(
+                """
+                SELECT id, name, loop_type, style, bpm, bars, steps_per_bar,
+                       root_note, scale, energy_score, pattern_sig, created_at
+                FROM loops WHERE id = ?
+                """,
+                (_dup_id,),
+            ).fetchone()
+            if row is not None:
+                return {
+                    "id": row[0],
+                    "name": row[1],
+                    "loop_type": row[2],
+                    "style": row[3],
+                    "bpm": row[4],
+                    "bars": row[5],
+                    "steps_per_bar": row[6],
+                    "root_note": row[7],
+                    "scale": row[8],
+                    "energy_score": row[9],
+                    "pattern_sig": row[10],
+                    "created_at": row[11],
+                    "deduplicated": True,
+                    "duplicate_of": _dup_id,
+                    "content_hash": _content_hash,
+                }
         conn.execute(
             """
             INSERT INTO loops (
                 name, loop_type, style, bpm, bars, steps_per_bar,
-                root_note, scale, energy_score, pattern_sig, payload_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                root_note, scale, energy_score, pattern_sig, content_hash, payload_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(pattern_sig) DO UPDATE SET
                 name=excluded.name,
                 bpm=excluded.bpm,
@@ -277,6 +316,7 @@ def save_loop(
                 scale,
                 features.energy_score,
                 features.pattern_sig,
+                _content_hash,
                 json.dumps(payload, separators=(",", ":")),
                 now,
             ),
@@ -687,3 +727,156 @@ def generate_and_save_loop(
     if existing_sigs is not None and saved.get("pattern_sig"):
         existing_sigs.add(str(saved["pattern_sig"]))
     return saved
+
+
+def promote_top_candidates_to_loops(
+    db_path: str | Path,
+    pool_limit: int = 100,
+    top_k: int = 10,
+    min_score: float = 0.0,
+    existing_sigs: set[str] | None = None,
+) -> dict:
+    """Prueft Top-Kandidaten aus pattern_candidates und uebernimmt die besten K in loops."""
+    import json as _json
+    import sqlite3 as _sqlite3
+    import time as _time
+
+    pool_limit = max(1, min(5000, int(pool_limit)))
+    top_k = max(0, min(500, int(top_k)))
+    min_score = float(min_score)
+    if top_k == 0:
+        return {"checked": 0, "passed": 0, "promoted": 0}
+
+    role_map = {
+        "kick": "rhythm",
+        "hat": "rhythm",
+        "snare": "rhythm",
+        "perc": "rhythm",
+        "drums": "rhythm",
+        "rhythm": "rhythm",
+        "bass": "bassline",
+        "bassline": "bassline",
+        "melody": "melody",
+        "chord_stab": "chord_stab",
+        "chords": "chord_stab",
+    }
+
+    p = Path(db_path)
+    if not p.exists():
+        return {"checked": 0, "passed": 0, "promoted": 0}
+
+    conn = _sqlite3.connect(str(p), timeout=30.0)
+    conn.row_factory = _sqlite3.Row
+    try:
+        ensure_loops_schema(conn)
+        rows = conn.execute(
+            """
+            SELECT pattern_sig, role, style, generator, key_name, scale_name,
+                   bpm, bars, steps_per_bar, score, status, density, pitch_span, payload_json
+            FROM pattern_candidates
+            WHERE score >= ?
+              AND COALESCE(status, '') NOT IN ('rejected', 'pruned', 'bad')
+              AND NOT EXISTS (
+                  SELECT 1 FROM loops l WHERE l.pattern_sig = pattern_candidates.pattern_sig
+              )
+            ORDER BY score DESC, id DESC
+            LIMIT ?
+            """,
+            (min_score, pool_limit),
+        ).fetchall()
+
+        known_sigs = set(existing_sigs or ())
+        known_sigs.update(
+            r[0] for r in conn.execute("SELECT pattern_sig FROM loops WHERE pattern_sig IS NOT NULL")
+        )
+
+        passed = []
+        for r in rows:
+            sig = (r["pattern_sig"] or "").strip()
+            if not sig:
+                continue
+            raw_payload = r["payload_json"] or ""
+            try:
+                payload = _json.loads(raw_payload) if isinstance(raw_payload, str) else dict(raw_payload)
+            except Exception:
+                continue
+            events = payload.get("events") if isinstance(payload, dict) else None
+            if not isinstance(events, list) or len(events) == 0:
+                continue
+            role_raw = (r["role"] or "rhythm").strip().lower()
+            loop_type = role_map.get(role_raw, role_raw or "rhythm")
+            style = (r["style"] or "deep_techno").strip()
+            bpm = float(r["bpm"] or 126.0)
+            bars = max(1, int(r["bars"] or 1))
+            spb = max(1, int(r["steps_per_bar"] or 16))
+            score = float(r["score"] or 0.0)
+            energy = max(0.0, min(1.0, float(r["density"] if r["density"] is not None else score)))
+
+            feats = payload.get("features") if isinstance(payload.get("features"), dict) else {}
+            feats.setdefault("loop_type", loop_type)
+            feats.setdefault("role_slot", role_raw)
+            feats.setdefault("style", style)
+            feats.setdefault("bpm", bpm)
+            feats.setdefault("bars", bars)
+            feats.setdefault("steps_per_bar", spb)
+            feats.setdefault("energy_score", energy)
+            feats.setdefault("promoted_from_candidates", True)
+            payload["events"] = events
+            payload["features"] = feats
+
+            passed.append({
+                "name": f"promo_{style}_{role_raw}_{sig[-8:]}",
+                "loop_type": loop_type,
+                "style": style,
+                "bpm": bpm,
+                "bars": bars,
+                "steps_per_bar": spb,
+                "root_note": r["key_name"] or "C",
+                "scale": r["scale_name"] or "minor",
+                "energy_score": energy,
+                "pattern_sig": sig,
+                "payload_json": _json.dumps(payload, ensure_ascii=False),
+                "created_at": _time.time(),
+            })
+
+        selected_items = list(passed[:top_k])
+        selected_sigs = {it["pattern_sig"] for it in selected_items}
+        for target_bars, quota in ((32, 2), (64, 2)):
+            added = 0
+            for it in passed:
+                if int(it.get("bars") or 0) == target_bars and it["pattern_sig"] not in selected_sigs:
+                    selected_items.append(it)
+                    selected_sigs.add(it["pattern_sig"])
+                    added += 1
+                    if added >= quota:
+                        break
+
+        promoted = 0
+        now_ts = _time.time()
+        for item in selected_items:
+            sig = item["pattern_sig"]
+            if sig in known_sigs:
+                continue
+            conn.execute(
+                """
+                INSERT INTO loops (
+                    name, loop_type, style, bpm, bars, steps_per_bar,
+                    root_note, scale, energy_score, pattern_sig, payload_json,
+                    created_at, is_anchor
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                ON CONFLICT(pattern_sig) DO NOTHING
+                """,
+                (
+                    item["name"], item["loop_type"], item["style"], item["bpm"],
+                    item["bars"], item["steps_per_bar"], item["root_note"], item["scale"],
+                    item["energy_score"], sig, item["payload_json"], now_ts,
+                ),
+            )
+            if conn.total_changes:
+                known_sigs.add(sig)
+                promoted += 1
+
+        conn.commit()
+        return {"checked": len(rows), "passed": len(passed), "promoted": promoted}
+    finally:
+        conn.close()

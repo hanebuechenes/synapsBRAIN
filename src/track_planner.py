@@ -220,8 +220,23 @@ _ROLE_TO_LOOP_TYPES: dict[str, list[str]] = {
     "bass": ["bassline", "melody"],
     "melody": ["melody", "bassline"],
     "dub_chord": ["chord_stab", "melody"],
+    "chord_stab": ["chord_stab", "melody"],
+    "bassline": ["bassline", "melody"],
+    "rhythm": ["rhythm"],
 }
 
+
+
+def _load_admin_cfg() -> dict:
+    cfg_path = Path("/opt/synapsBrain/data/admin_config.json")
+    try:
+        if cfg_path.exists():
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
 
 def _select_db_loop(
     *,
@@ -231,7 +246,11 @@ def _select_db_loop(
     bpm: float,
     idx: int,
     seed: int = 0,
+    target_bars: int | None = None,
 ) -> dict[str, Any] | None:
+    cfg = _load_admin_cfg()
+    q_limit = max(16, min(500, int(cfg.get("selector_query_limit", 64) or 64)))
+    p_limit = max(1, min(64, int(cfg.get("selector_pool_size", 8) or 8)))
     loop_types = _ROLE_TO_LOOP_TYPES.get(role, ["rhythm", "melody", "bassline", "chord_stab"])
     for ltype in loop_types:
         matches = query_loops(
@@ -240,7 +259,7 @@ def _select_db_loop(
             loop_type=ltype,
             bpm_min=bpm - 10.0,
             bpm_max=bpm + 10.0,
-            limit=64,
+            limit=q_limit,
         )
         if not matches and style:
             matches = query_loops(
@@ -249,11 +268,40 @@ def _select_db_loop(
                 loop_type=ltype,
                 bpm_min=bpm - 12.0,
                 bpm_max=bpm + 12.0,
-                limit=64,
+                limit=q_limit,
             )
         if matches:
-            offset = (abs(int(seed)) + int(idx)) % len(matches)
-            return matches[offset]
+            def _score_loop(rec: dict[str, Any]) -> tuple[float, float, int]:
+                rec_bpm = float(rec.get("bpm") or bpm)
+                bpm_diff = abs(rec_bpm - bpm)
+                rec_bars = int(rec.get("bars") or 0)
+                if target_bars and target_bars > 0 and rec_bars > 0:
+                    if rec_bars == target_bars:
+                        bar_pen = 0.0
+                    elif (target_bars % rec_bars == 0) or (rec_bars % target_bars == 0):
+                        bar_pen = 1.5 + abs(target_bars - rec_bars) * 0.25
+                    else:
+                        bar_pen = 5.0 + abs(target_bars - rec_bars) * 0.5
+                else:
+                    bar_pen = 1.0
+                return (bar_pen, bpm_diff, int(rec.get("id") or 0))
+
+            combo_dsts = (
+                _drum_combo_ids(db_path, [int(m.get("id") or 0) for m in matches[:64]])
+                if (role or "").strip().lower() in DRUM_ROLES
+                else set()
+            )
+            def _ranked_key(rec: dict[str, Any]) -> tuple[int, float, float, int]:
+                rid = int(rec.get("id") or 0)
+                is_anchor = 1 if rec.get("is_anchor") else 0
+                has_combo = 1 if rid in combo_dsts else 0
+                graph_prio = 0 if (has_combo or is_anchor) else 1
+                bar_pen, bpm_diff, _ = _score_loop(rec)
+                return (graph_prio, bar_pen, bpm_diff, rid)
+            ranked = sorted(matches, key=_ranked_key)
+            pool_size = min(len(ranked), p_limit)
+            offset = (abs(int(seed)) + int(idx)) % pool_size
+            return ranked[offset]
     return None
 
 
@@ -479,6 +527,7 @@ def _generate_single_candidate(
         bpm=bpm_val,
         idx=idx,
         seed=int(seed),
+        target_bars=bars,
     )
     loop_bonus = 0.0
     if picked_loop is not None:
@@ -701,6 +750,50 @@ def _score_candidates_with_steering(
                 cand["matched_steering_tags"] = sorted(set(matched_tags))[:6]
             applied = True
     return applied
+
+
+DRUM_ROLES = {"rhythm", "kick", "hat", "snare", "perc", "drums"}
+
+def prioritize_drum_combos(linked_by_role: dict[str, list[dict]], slot_role: str) -> list[dict]:
+    """Bevorzugt bei Drum-Slots drum_combo-Kanten vor layer_pair und Fallback."""
+    items = list(linked_by_role.get(slot_role) or [])
+    if (slot_role or "").strip().lower() not in DRUM_ROLES:
+        return items
+    rank = {
+        "graph:drum_combo": 0,
+        "graph:layer_pair": 1,
+        "graph:transition": 2,
+        "pool:fallback": 3,
+    }
+    return sorted(
+        items,
+        key=lambda x: (
+            rank.get(str(x.get("source_via") or ""), 9),
+            -float(x.get("compat_score") or 0.0),
+        ),
+    )
+
+def _drum_combo_ids(db_path: Path, loop_ids: list[int]) -> set[int]:
+    """Liefert Loop-IDs mit drum_combo-Kanten in loop_links."""
+    if not loop_ids or not db_path.exists():
+        return set()
+    import sqlite3
+    placeholders = ",".join("?" for _ in loop_ids)
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=5.0)
+        rows = conn.execute(
+            f"""
+            SELECT DISTINCT dst_loop_id
+            FROM loop_links
+            WHERE relation = 'drum_combo' AND src_loop_id IN ({placeholders})
+            """,
+            loop_ids,
+        ).fetchall()
+        conn.close()
+        return {int(r[0]) for r in rows if r and r[0] is not None}
+    except Exception:
+        return set()
+
 
 def plan_track(
     payload: dict[str, Any],

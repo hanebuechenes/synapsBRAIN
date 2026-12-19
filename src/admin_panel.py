@@ -56,18 +56,22 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "batch_iterations": 24,
     "loop_sleep_sec": 1.0,
     "pattern_batch_size": 600,
+    "promote_enabled": True,
+    "promote_pool_limit": 100,
+    "promote_top_k": 10,
+    "promote_min_score": 0.0,
     "pattern_interval_sec": 2.0,
     "keep_decisions": 2500,
     "default_profile": "hypnotic",
     "seed_mode": "random",
     "selection_mode": "diverse",
-    "loop_selector_enabled": 0,
+    "loop_selector_enabled": 1,
     "trim_trailing_silence_enabled": False,
     "loop_selector_type": "auto",
-    "loop_selector_style": "all",
+    "loop_selector_style": "deep_techno",
     "loop_selector_min_energy": 0.25,
     "loop_selector_bpm_tol": 0.0,
-    "loop_selector_mode": "top_energy",
+    "loop_selector_mode": "diverse",
 }
 
 
@@ -105,6 +109,9 @@ class BrainAdminBackend:
 
     def save_config(self, updates: dict[str, Any]) -> dict[str, Any]:
         merged = dict(self.config)
+        for k in ("loop_duration_scale", "selector_pool_size", "selector_query_limit"):
+            if k in updates and updates[k] is not None:
+                merged[k] = updates[k]
         for k in DEFAULT_CONFIG:
             if k in updates and updates[k] is not None:
                 merged[k] = updates[k]
@@ -128,6 +135,23 @@ class BrainAdminBackend:
         merged["trim_trailing_silence_enabled"] = str(merged.get("trim_trailing_silence_enabled", False)).strip().lower() in {"1", "true", "yes", "on"} or merged.get("trim_trailing_silence_enabled") is True
         merged["loop_selector_type"] = str(merged.get("loop_selector_type", "auto") or "auto").strip().lower()
         merged["loop_selector_style"] = str(merged.get("loop_selector_style", "all") or "all").strip().lower()
+        raw_bars = merged.get("generator_bars", [2, 4, 8, 16])
+        if isinstance(raw_bars, list):
+            bars_clean = sorted({int(b) for b in raw_bars if int(b) in {2, 4, 8, 16, 32, 64}})
+            merged["generator_bars"] = bars_clean or [2, 4, 8, 16]
+        else:
+            merged["generator_bars"] = [2, 4, 8, 16]
+        raw_scale = merged.get("loop_duration_scale")
+        default_scale = {"bassline": 1.0, "chord_stab": 1.0, "melody": 1.0, "rhythm": 1.0}
+        if isinstance(raw_scale, dict):
+            merged["loop_duration_scale"] = {
+                k: max(0.25, min(4.0, float(raw_scale.get(k, v) or v)))
+                for k, v in default_scale.items()
+            }
+        else:
+            merged["loop_duration_scale"] = dict(default_scale)
+        merged["selector_pool_size"] = max(1, min(64, int(merged.get("selector_pool_size", 8) or 8)))
+        merged["selector_query_limit"] = max(16, min(500, int(merged.get("selector_query_limit", 64) or 64)))
         merged["loop_selector_min_energy"] = max(0.0, min(1.0, float(merged.get("loop_selector_min_energy", 0.25) or 0.0)))
         merged["loop_selector_bpm_tol"] = max(0.0, min(120.0, float(merged.get("loop_selector_bpm_tol", 0.0) or 0.0)))
         if str(merged.get("loop_selector_mode", "")) not in {"top_energy", "newest", "random", "diverse"}:
@@ -721,7 +745,7 @@ class BrainAdminBackend:
             "last_run": last_run,
             "defaults": {
                 "min_per_bucket": 3,
-                "prune_low_energy_below": 0.08,
+                "prune_low_energy_below": 0.0,
                 "max_generated_per_cycle": 6,
             },
         }
@@ -832,8 +856,8 @@ class BrainAdminBackend:
                     where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
                     sql = (
                         f"SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, "
-                        f"energy_score, pattern_sig, payload_json, created_at "
-                        f"FROM loops {where_sql} ORDER BY id DESC LIMIT ?"
+                        f"energy_score, is_anchor, pattern_sig, payload_json, created_at "
+                        f"FROM loops {where_sql} ORDER BY is_anchor DESC, id DESC LIMIT ?"
                     )
                     params.append(max(1, min(200, int(limit))))
                     for r in conn.execute(sql, params):
@@ -858,6 +882,7 @@ class BrainAdminBackend:
                         d["offbeat_ratio"] = offbeat_ratio
                         d["pitch_span"] = pitch_span
                         d["note_count"] = note_count
+                        d["is_anchor"] = int(d.get("is_anchor") or 0)
                         rows_out.append(d)
 
         return {
@@ -876,7 +901,7 @@ class BrainAdminBackend:
             raise ValueError("events muss ein nicht-leeres JSON-Array sein.")
 
         bpm = float(body.get("bpm", 126.0) or 126.0)
-        bars = max(1, min(32, int(body.get("bars", 2) or 2)))
+        bars = max(1, min(64, int(body.get("bars", 2) or 2)))
         steps_per_bar = max(4, min(64, int(body.get("steps_per_bar", 16) or 16)))
         style_hint = str(body.get("style_hint") or "").strip() or None
         role_hint = str(body.get("role_hint") or "").strip() or None
@@ -1066,10 +1091,84 @@ HTML_PAGE = """<!doctype html>
         font-size: 0.72rem;
       }
       .cfg-actions { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+      #tab-telemetry { display: none !important; margin-top: 14px; }
+      body[data-active-tab="config"] #tab-telemetry, #view-config.active #tab-telemetry { display: block !important; }
+      .tel-grid { display: grid; grid-template-columns: minmax(340px, 1.05fr) minmax(340px, 1fr); gap: 14px; align-items: start; }
+      .tel-panel { background: #0b101b; border: 1px solid #243047; border-radius: 8px; padding: 12px; }
+      .tel-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(90px, 1fr)); gap: 8px; margin-bottom: 10px; }
+      .tel-field-label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #94a3b8; }
+      .tel-pre { background: #060911; border: 1px solid #1e293b; border-radius: 6px; padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.45; color: #cbd5e1; overflow: auto; margin: 0; }
+      @media (max-width: 960px) { .tel-grid { grid-template-columns: 1fr; } }
+
 </style>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230f172a%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%274%27 fill=%27%2338bdf8%27/%3E%3C/svg%3E" />
+
+
+<style id="synaps-layout-polish">
+  .subview, .tab-panel, [id^="tab-"] {
+    box-sizing: border-box;
+  }
+  #tab-config .card,
+  #tab-telemetry .card,
+  #curationControlsCard,
+  .card {
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .cfg-subtabs {
+    display: flex;
+    gap: 8px;
+    margin: 8px 0 14px 0;
+    flex-wrap: wrap;
+  }
+  .cfg-subtabs button.is-active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+  }
+  #tab-telemetry .telemetry-toolbar,
+  #tab-telemetry > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  #tab-telemetry pre,
+  #tab-telemetry textarea {
+    max-height: 340px;
+    overflow: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  #curationControlsCard .curation-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+  #curationControlsCard .curation-scale-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: end;
+    margin-top: 12px;
+  }
+  @media (max-width: 900px) {
+    #curationControlsCard .curation-scale-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
 </head>
-<body>
+<body data-active-tab="overview">
   <header>
     <div><strong>SynapsLabs · synapsBrain Admin</strong> <span class="muted">audio-Server Live-Steuerung</span></div>
     <div>
@@ -1095,6 +1194,7 @@ HTML_PAGE = """<!doctype html>
         <div class="card">
           <h3 onclick="toggleSoModules()" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span>Loop- &amp; Beat-Pool </h3>
           <div id="overviewLoopBox" class="muted">Lade Loop-Statistiken...</div>
+<div id="topWorkersDock" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px;margin:12px 0;"></div>
         </div>
         <div class="card">
           <h3>Top-WAV-Treffer (Auszug)</h3>
@@ -1117,7 +1217,7 @@ HTML_PAGE = """<!doctype html>
           <form id="patAnalyzeForm" onsubmit="runPatternAnalyze(event)" style="display:grid;gap:8px;">
             <div class="row-form">
               <label>BPM <input type="number" name="bpm" step="0.5" value="124.0" style="width:85px;" /></label>
-              <label>Bars <input type="number" name="bars" min="1" max="16" value="2" style="width:65px;" /></label>
+              <label>Bars <input type="number" name="bars" min="1" max="64" value="2" style="width:65px;" /></label>
               <label>Steps/Bar <input type="number" name="steps_per_bar" min="4" max="64" value="16" style="width:80px;" /></label>
               <label>Rolle-Hint
                 <select name="role_hint">
@@ -1156,7 +1256,41 @@ HTML_PAGE = """<!doctype html>
         <label>Filter Stil <input id="loopFilterStyle" type="text" placeholder="z.B. dub_techno" onkeydown="if(event.key==='Enter')refreshLoops()" style="width:150px;" /></label>
         <button type="button" onclick="refreshLoops()">Loops filtern</button>
       </div>
-      <div id="style-manager-panel" style="margin:10px 0;padding:12px;border:1px solid #334155;border-radius:6px;background:#0f172a;">
+<section class="card" id="patternWorkerControl" style="margin-top:14px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;">
+        <div>
+          <strong>Pattern-Worker (synapsbrain-pattern-worker.service):</strong>
+          <span id="pwBadge" style="padding:2px 8px;border-radius:4px;background:#333;margin-left:6px;">lade...</span>
+          <div id="pwMeta" style="opacity:0.85;font-size:0.88em;margin-top:6px;">Profile (intern): hypnotic, kinetic, chaotic &bull; <span id="pwStats">lade Pool...</span></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <button type="button" onclick="wkControl('stop', 'pattern')">Pause (Stop)</button>
+          <button type="button" onclick="wkControl('start', 'pattern')">Start</button>
+          <button type="button" onclick="wkControl('restart', 'pattern')">Restart</button>
+          <label style="margin-left:8px;font-size:0.9em;">Batch Size:
+            <input id="pwBatchSize" type="number" min="50" max="10000" step="50" value="600" style="width:76px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
+          </label>
+          <label style="font-size:0.9em;">Interval (s):
+            <input id="pwIntervalSec" type="number" min="0.1" max="60" step="0.1" value="2.0" style="width:68px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
+          </label>
+          <button type="button" class="primary" onclick="pwApplyTuning()">Speichern &amp; Restart</button>
+        </div>
+      </div>
+      <div id="pwTuningStatus" style="margin-top:6px;font-size:0.85em;opacity:0.85;"></div>
+    </section>
+
+      <div class="card" id="curationControlsCard" style="margin-bottom:14px;"><h3 style="margin:0 0 10px 0;">Kuration &amp; Loop-Dynamik</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;"><label style="display:flex;flex-direction:column;gap:4px;">max_generated_per_cycle<input id="curMaxGen" type="number" min="0" max="50" value="6"></label><label style="display:flex;flex-direction:column;gap:4px;">min_per_bucket<input id="curMinBucket" type="number" min="1" max="20" value="3"></label><label style="display:flex;flex-direction:column;gap:4px;">prune_low_energy_below<input id="curPruneEnergy" type="number" step="0.01" min="0" max="0.9" value="0.08"></label><label style="display:flex;flex-direction:column;gap:4px;">selector_pool_size<input id="cfgSelectorPool" type="number" min="1" max="64" value="8"></label><label style="display:flex;flex-direction:column;gap:4px;">selector_query_limit<input id="cfgSelectorLimit" type="number" min="16" max="500" value="64"></label><label style="display:flex;flex-direction:column;gap:4px;">batch_iterations<input id="cfgBatchIter" type="number" min="1" max="2000" value="24"></label><label style="display:flex;flex-direction:column;gap:4px;">pattern_batch_size<input id="cfgPatternBatch" type="number" min="1" max="5000" value="100"></label><label style="display:flex;flex-direction:column;gap:4px;">keep_decisions<input id="cfgKeepDecisions" type="number" min="100" max="50000" value="2500"></label><label style="display:flex;flex-direction:column;gap:4px;">promote_pool_limit<input id="cfgPromoPool" type="number" min="1" max="20000" value="100"></label><label style="display:flex;flex-direction:column;gap:4px;">promote_top_k<input id="cfgPromoTopK" type="number" min="0" max="2000" value="10"></label><label style="display:flex;flex-direction:column;gap:4px;">promote_min_score<input id="cfgPromoMinScore" type="number" step="0.01" min="0" max="1" value="0.0"></label><label style="display:flex;align-items:center;gap:6px;"><input id="cfgPromoEnabled" type="checkbox" checked>promote_enabled</label></div><div style="margin-top:10px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;"><label style="display:flex;flex-direction:column;gap:4px;">loop_duration_scale (JSON)<input id="cfgDurationScale" type="text" value='{"bassline":1.0,"chord_stab":1.0,"melody":1.0,"rhythm":1.0}'></label><button type="button" class="btn" id="btnSaveExtraCfg">Extra-Config speichern</button>
+<div id="cfgGeneratorBars" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;"><span style="font-size:12px;color:#94a3b8;">Generator-Bars:</span><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" class="cfg-gen-bar" value="2" checked>2</label><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" class="cfg-gen-bar" value="4" checked>4</label><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" class="cfg-gen-bar" value="8" checked>8</label><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" class="cfg-gen-bar" value="16" checked>16</label><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" class="cfg-gen-bar" value="32" checked>32</label><label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" class="cfg-gen-bar" value="64" checked>64</label></div></div>
+<div class="card" id="synapsLiveWorkerParams" style="margin-bottom:14px;">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+    <h3 style="margin:0;">Aktive Loop- &amp; Worker-Parameter (Effektiv)</h3>
+    <button type="button" class="btn" id="btnRefreshWorkerParams">Neu laden</button>
+  </div>
+  <div id="synapsWorkerParamsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;font-size:12px;"></div>
+</div>
+</div>
+<script>(async function(){const btn=document.getElementById("btnSaveExtraCfg");if(!btn)return;const byId=id=>document.getElementById(id);try{const r=await fetch("/api/config");const d=await r.json();const c=(d&&typeof d.config==="object"&&d.config)||d||{};const setNum=(id,k)=>{const el=byId(id);if(el&&c[k]!=null)el.value=c[k];};setNum("cfgSelectorPool","selector_pool_size");setNum("cfgSelectorLimit","selector_query_limit");setNum("cfgBatchIter","batch_iterations");setNum("cfgPatternBatch","pattern_batch_size");setNum("cfgKeepDecisions","keep_decisions");setNum("cfgPromoPool","promote_pool_limit");setNum("cfgPromoTopK","promote_top_k");setNum("cfgPromoMinScore","promote_min_score");if(byId("cfgPromoEnabled")&&c.promote_enabled!=null)byId("cfgPromoEnabled").checked=Boolean(c.promote_enabled);if(c.loop_duration_scale&&byId("cfgDurationScale"))byId("cfgDurationScale").value=JSON.stringify(c.loop_duration_scale);}catch(_){}btn.addEventListener("click",async()=>{let scale={};try{scale=JSON.parse(byId("cfgDurationScale").value||"{}");}catch(_){alert("Ungültiges JSON bei loop_duration_scale");return;}const payload={selector_pool_size:Number(byId("cfgSelectorPool").value||8),selector_query_limit:Number(byId("cfgSelectorLimit").value||64),batch_iterations:Number(byId("cfgBatchIter").value||24),pattern_batch_size:Number(byId("cfgPatternBatch").value||100),keep_decisions:Number(byId("cfgKeepDecisions").value||2500),promote_pool_limit:Number(byId("cfgPromoPool")?.value||100),promote_top_k:Number(byId("cfgPromoTopK")?.value??10),promote_min_score:Number(byId("cfgPromoMinScore")?.value||0),promote_enabled:Boolean(byId("cfgPromoEnabled")?.checked??true),loop_duration_scale:scale};const r=await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});btn.textContent=r.ok?"Gespeichert":"Fehler";setTimeout(()=>btn.textContent="Extra-Config speichern",1500);});})();</script>
+<div id="style-manager-panel" style="margin:10px 0;padding:12px;border:1px solid #334155;border-radius:6px;background:#0f172a;">
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
     <div>
       <strong style="font-size:13px;">Aktive Stil-Liste (Techno / EDM — Ansehen, Hinzufügen, Löschen)</strong>
@@ -1252,7 +1386,6 @@ HTML_PAGE = """<!doctype html>
               <div class="cfg-field">
                 <div class="cfg-label-row">
                   <label for="cfg_loop_selector_enabled" title="Aktiviert die Übernahme kuratierter Loops in die WAV-Synthese">loop_selector_enabled</label>
-  setVal("cfg_trim_trailing_silence_enabled", cfg.trim_trailing_silence_enabled ? "1" : "0");
                   <button type="button" class="cfg-hint-btn" onclick="toggleCfgHelp(this)" title="Hilfe ein/ausblenden">?</button>
                 </div>
                 <select id="cfg_loop_selector_enabled" name="loop_selector_enabled">
@@ -1376,28 +1509,6 @@ HTML_PAGE = """<!doctype html>
       
     </section>
 
-    <section class="card" id="patternWorkerControl" style="margin-top:14px;">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;">
-        <div>
-          <strong>Pattern-Worker (synapsbrain-pattern-worker.service):</strong>
-          <span id="pwBadge" style="padding:2px 8px;border-radius:4px;background:#333;margin-left:6px;">lade...</span>
-          <div id="pwMeta" style="opacity:0.85;font-size:0.88em;margin-top:6px;">Profile (intern): hypnotic, kinetic, chaotic &bull; <span id="pwStats">lade Pool...</span></div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <button type="button" onclick="wkControl('stop', 'pattern')">Pause (Stop)</button>
-          <button type="button" onclick="wkControl('start', 'pattern')">Start</button>
-          <button type="button" onclick="wkControl('restart', 'pattern')">Restart</button>
-          <label style="margin-left:8px;font-size:0.9em;">Batch Size:
-            <input id="pwBatchSize" type="number" min="50" max="10000" step="50" value="600" style="width:76px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
-          </label>
-          <label style="font-size:0.9em;">Interval (s):
-            <input id="pwIntervalSec" type="number" min="0.1" max="60" step="0.1" value="2.0" style="width:68px;padding:2px 4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;">
-          </label>
-          <button type="button" class="primary" onclick="pwApplyTuning()">Speichern &amp; Restart</button>
-        </div>
-      </div>
-      <div id="pwTuningStatus" style="margin-top:6px;font-size:0.85em;opacity:0.85;"></div>
-    </section>
     <section class="card" id="workerControl" style="margin-top:14px;">
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;">
         <div>
@@ -1576,7 +1687,7 @@ async function triggerLoopCuration() {
     const r = await fetch('/api/loops/curate', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({max_generated_per_cycle: 6})
+      body: JSON.stringify({max_generated_per_cycle: Number(document.getElementById('curMaxGen')?.value || 6),min_per_bucket: Number(document.getElementById('curMinBucket')?.value || 3),prune_low_energy_below: Number(document.getElementById('curPruneEnergy')?.value || 0.08)})
     });
     const d = await r.json();
     await loadCurationStatus();
@@ -1744,6 +1855,8 @@ function switchTab(tabName) {
       const secMods = document.getElementById('modulesBody')?.closest('section.card');
       const secTagsQ = document.getElementById('tagsBox')?.closest('section.two-col');
       const secWorker = document.getElementById('workerControl');
+      document.body.dataset.activeTab = target;
+      const secTel = document.getElementById('tab-telemetry');
 
       const subMap = [
         [vOverview, target === 'overview'],
@@ -1991,6 +2104,13 @@ function switchTab(tabName) {
       const byTypeHtml = (data.by_type || []).map(x => `<span class="pill q-ok">${x.loop_type}: ${x.count}</span>`).join('');
       const topStyleHtml = (data.top_styles || []).slice(0, 6).map(x => `<span class="pill">${x.style} (${x.count})</span>`).join('');
       const statsEl = document.getElementById('loopStatsBox');
+      let linksBox = document.getElementById('loopLinksBox');
+      if (!linksBox && statsEl && statsEl.parentNode) {
+        linksBox = document.createElement('div');
+        linksBox.id = 'loopLinksBox';
+        linksBox.style.marginTop = '8px';
+        statsEl.parentNode.insertBefore(linksBox, statsEl.nextSibling);
+      }
       if (statsEl) {
         statsEl.innerHTML = `<div style="margin-bottom:6px;"><strong>Loops gesamt: ${data.total_loops ?? 0}</strong> &nbsp; ${byTypeHtml}</div><div class="muted">Top-Stile: ${topStyleHtml || '-'}
   
@@ -2000,8 +2120,8 @@ function switchTab(tabName) {
       if (bodyEl) {
         const rows = data.loops || [];
         bodyEl.innerHTML = rows.length
-          ? rows.map(lp => `<tr><td>${lp.id}</td><td><strong>${lp.name}</strong></td><td>${lp.loop_type || '-'}</td><td>${lp.style || '-'}</td><td>${Number(lp.bpm || 0).toFixed(1)}</td><td>${lp.energy_score != null ? Number(lp.energy_score).toFixed(3) : '-'}</td><td>${lp.step_density != null ? Number(lp.step_density).toFixed(2) : '-'}</td><td>${lp.offbeat_ratio != null ? Number(lp.offbeat_ratio).toFixed(2) : '-'}</td><td>${lp.pitch_span ?? '-'}</td><td class="muted">${lp.pattern_sig || '-'}</td></tr>`).join('')
-          : '<tr><td colspan="10" class="muted">Keine passenden Loops gefunden.</td></tr>';
+          ? rows.map(lp => { const a = Boolean(lp.is_anchor); return `<tr><td>${lp.id}</td><td><a href="#" onclick="inspectLoopLinks(${lp.id});return false;"><strong>${lp.name}</strong></a></td><td>${lp.loop_type || '-'}</td><td>${lp.style || '-'}</td><td>${Number(lp.bpm || 0).toFixed(1)}</td><td>${lp.energy_score != null ? Number(lp.energy_score).toFixed(3) : '-'}</td><td>${lp.step_density != null ? Number(lp.step_density).toFixed(2) : '-'}</td><td>${lp.offbeat_ratio != null ? Number(lp.offbeat_ratio).toFixed(2) : '-'}</td><td>${lp.pitch_span ?? '-'}</td><td><button type="button" class="btn ${a ? 'active' : ''}" onclick="toggleLoopAnchor(${lp.id}, ${a ? 0 : 1})">${a ? 'Anchor ★' : 'Anchor ☆'}</button></td><td class="muted">${lp.pattern_sig || '-'}</td></tr>`; }).join('')
+          : '<tr><td colspan="11" class="muted">Keine passenden Loops gefunden.</td></tr>';
       }
     }
 
@@ -2878,7 +2998,8 @@ loadScenariosEditor();
 
 </script>
 
-<section class="tab-panel" id="tab-telemetry">
+<section class="tab-panel subview" id="tab-telemetry">
+
   <div class="card">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
       <button class="btn" id="telRefreshBtn">Refresh</button>
@@ -2887,33 +3008,44 @@ loadScenariosEditor();
       <span id="telStatus" style="font-family:monospace;opacity:.85;"></span>
     </div>
     <div id="telCounts" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-family:monospace;"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-      <div>
-        <label>Profile ID</label>
-        <select id="telProfileSelect" style="width:100%;margin-bottom:8px;"></select>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">
-          <label>BPM Min <input id="telBpmMin" type="number" step="0.5"></label>
-          <label>BPM Target <input id="telBpmTarget" type="number" step="0.5"></label>
-          <label>BPM Max <input id="telBpmMax" type="number" step="0.5"></label>
-          <label>Explore <input id="telExplore" type="number" step="0.01" min="0" max="1"></label>
-          <label>Wildcard <input id="telWildcard" type="number" step="0.01" min="0" max="1"></label>
-          <label style="display:flex;align-items:center;gap:6px;margin-top:18px;">
-            <input id="telPreserve" type="checkbox"> Preserve Preset
+    <div class="tel-grid">
+      <div class="tel-panel">
+        <label class="tel-field-label" style="margin-bottom:8px;">Profile ID
+          <select id="telProfileSelect" style="width:100%;"></select>
+        </label>
+        <div class="tel-kpi-grid">
+          <label class="tel-field-label">BPM Min <input id="telBpmMin" type="number" step="0.5"></label>
+          <label class="tel-field-label">BPM Target <input id="telBpmTarget" type="number" step="0.5"></label>
+          <label class="tel-field-label">BPM Max <input id="telBpmMax" type="number" step="0.5"></label>
+          <label class="tel-field-label">Explore <input id="telExplore" type="number" step="0.01" min="0" max="1"></label>
+          <label class="tel-field-label">Wildcard <input id="telWildcard" type="number" step="0.01" min="0" max="1"></label>
+          <label class="tel-field-label" style="justify-content:end;padding-bottom:6px;">
+            <span style="display:flex;align-items:center;gap:6px;color:#e2e8f0;text-transform:none;">
+              <input id="telPreserve" type="checkbox"> Preserve Preset
+            </span>
           </label>
         </div>
-        <label>Full Profile JSON (style/property/structure weights, exclude_tags, host_policy)</label>
-        <textarea id="telProfileJson" rows="16" style="width:100%;font-family:monospace;font-size:12px;"></textarea>
-        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+        <label class="tel-field-label">Full Profile JSON
+          <textarea id="telProfileJson" rows="20" class="tel-pre" style="width:100%;"></textarea>
+        </label>
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <button class="btn primary" id="telSaveProfileBtn">Save Profile + Sync TRACK</button>
+          <span id="telStatus" class="muted" style="font-family:monospace;"></span>
         </div>
       </div>
-      <div>
-        <h4 style="margin:0 0 6px 0;">Take Rollups (Top 50)</h4>
-        <pre id="telRollups" style="max-height:200px;overflow:auto;font-size:11px;"></pre>
-        <h4 style="margin:10px 0 6px 0;">Param Biases (EWMA)</h4>
-        <pre id="telBiases" style="max-height:140px;overflow:auto;font-size:11px;"></pre>
-        <h4 style="margin:10px 0 6px 0;">Recent Events</h4>
-        <pre id="telEvents" style="max-height:160px;overflow:auto;font-size:11px;"></pre>
+      <div class="tel-panel" style="display:flex;flex-direction:column;gap:10px;">
+        <div>
+          <h4 style="margin:0 0 6px 0;color:#93c5fd;font-size:12px;text-transform:uppercase;letter-spacing:.04em;">Take Rollups (Top 50)</h4>
+          <pre id="telRollups" class="tel-pre" style="max-height:190px;"></pre>
+        </div>
+        <div>
+          <h4 style="margin:0 0 6px 0;color:#93c5fd;font-size:12px;text-transform:uppercase;letter-spacing:.04em;">Param Biases (EWMA)</h4>
+          <pre id="telBiases" class="tel-pre" style="max-height:130px;"></pre>
+        </div>
+        <div>
+          <h4 style="margin:0 0 6px 0;color:#93c5fd;font-size:12px;text-transform:uppercase;letter-spacing:.04em;">Recent Events</h4>
+          <pre id="telEvents" class="tel-pre" style="max-height:150px;"></pre>
+        </div>
       </div>
     </div>
   </div>
@@ -2936,6 +3068,7 @@ loadScenariosEditor();
     document.getElementById('telProfileJson').value = JSON.stringify(cfg, null, 2);
   }
   async function loadTelemetry(){
+    window.loadTelemetry = loadTelemetry;
     const res = await fetch('/api/telemetry/overview', {cache:'no-store'});
     telData = await res.json();
     const c = telData.counts || {};
@@ -2993,6 +3126,483 @@ loadScenariosEditor();
     await loadTelemetry();
   });
   document.querySelector('[data-tab="telemetry"]')?.addEventListener('click', loadTelemetry);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { loadTelemetry().catch(() => {}); }, { once: true });
+  } else {
+    loadTelemetry().catch(() => {});
+  }
+})();
+</script>
+
+<script id="synaps-ui-polish">
+(function () {
+  function ensureOption(sel, val, label) {
+    if (!sel) return;
+    const sVal = String(val);
+    const exists = Array.from(sel.options).some(o => String(o.value) === sVal);
+    if (!exists) {
+      const opt = document.createElement("option");
+      opt.value = sVal;
+      opt.textContent = label || sVal;
+      sel.appendChild(opt);
+    }
+  }
+
+  function syncConfigSelects(cfg) {
+    if (!cfg || typeof cfg !== "object") return;
+    const trimSel =
+      document.querySelector('select[name="trim_trailing_silence_enabled"]') ||
+      document.getElementById("trim_trailing_silence_enabled") ||
+      document.getElementById("cfg_trim_trailing_silence_enabled");
+    if (trimSel) {
+      const raw = cfg.trim_trailing_silence_enabled;
+      const norm = (raw === true || raw === 1 || String(raw).toLowerCase() === "true" || String(raw) === "1")
+        ? "true" : "false";
+      ensureOption(trimSel, "false", "false (aus)");
+      ensureOption(trimSel, "true", "true (an)");
+      trimSel.value = norm;
+    }
+
+    const modeSel =
+      document.querySelector('select[name="loop_selector_mode"]') ||
+      document.getElementById("loop_selector_mode") ||
+      document.getElementById("cfg_loop_selector_mode");
+    if (modeSel && cfg.loop_selector_mode != null) {
+      const mVal = String(cfg.loop_selector_mode);
+      ensureOption(modeSel, mVal, mVal);
+      modeSel.value = mVal;
+    }
+  }
+
+  const origFetch = window.fetch;
+  if (typeof origFetch === "function") {
+    window.fetch = async function (...args) {
+      const res = await origFetch.apply(this, args);
+      try {
+        const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+        if (url.includes("/api/config")) {
+          const clone = res.clone();
+          clone.json().then(d => syncConfigSelects((d && d.config) || d)).catch(() => {});
+        }
+      } catch (_) {}
+      return res;
+    };
+  }
+
+  function setupSubTabs() {
+    const cfgSec = document.getElementById("tab-config");
+    const telSec = document.getElementById("tab-telemetry");
+    if (!cfgSec || !telSec || document.getElementById("cfgSubTabsBar")) return;
+
+    const bar = document.createElement("div");
+    bar.id = "cfgSubTabsBar";
+    bar.className = "cfg-subtabs";
+    bar.innerHTML =
+      '<button type="button" class="btn is-active" id="subtabCfgBtn">Konfiguration</button>' +
+      '<button type="button" class="btn" id="subtabTelBtn">Telemetrie &amp; Logs</button>';
+
+    cfgSec.parentNode.insertBefore(bar, cfgSec);
+    const btnCfg = document.getElementById("subtabCfgBtn");
+    const btnTel = document.getElementById("subtabTelBtn");
+
+    function show(which) {
+      const isTel = which === "tel";
+      cfgSec.style.display = isTel ? "none" : "";
+      telSec.style.display = isTel ? "" : "none";
+      btnCfg.classList.toggle("is-active", !isTel);
+      btnTel.classList.toggle("is-active", isTel);
+    }
+
+    btnCfg.addEventListener("click", () => show("cfg"));
+    btnTel.addEventListener("click", () => show("tel"));
+    show("cfg");
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setupSubTabs();
+    origFetch("/api/config")
+      .then(r => r.json())
+      .then(d => syncConfigSelects((d && d.config) || d))
+      .catch(() => {});
+  });
+})();
+</script>
+
+<script id="synaps-loop-table-collapse">
+(function () {
+  const KEY = "synaps_loops_table_collapsed";
+  function findLoopTableContainer() {
+    const stylePanel = document.getElementById("style-manager-panel");
+    const tables = Array.from(document.querySelectorAll("table"));
+    for (const tbl of tables) {
+      const headers = Array.from(tbl.querySelectorAll("th")).map(h => h.textContent.trim().toLowerCase());
+      if (headers.includes("signatur") || (headers.includes("id") && headers.includes("energy"))) {
+        let el = tbl.parentElement;
+        while (el && el !== document.body) {
+          if (el.tagName === "SECTION" || el.classList.contains("card")) break;
+          if (stylePanel && el.parentElement === stylePanel.parentElement && el !== stylePanel) {
+            return el;
+          }
+          el = el.parentElement;
+        }
+        return tbl.parentElement || tbl;
+      }
+    }
+    return null;
+  }
+
+  function init() {
+    const target = findLoopTableContainer();
+    if (!target || document.getElementById("toggleLoopsTableBtn")) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "toggleLoopsTableBtn";
+    btn.className = "btn";
+    btn.style.margin = "8px 0";
+
+    let collapsed = localStorage.getItem(KEY) !== "0";
+    function apply() {
+      target.style.display = collapsed ? "none" : "";
+      btn.textContent = collapsed ? "Loop-Liste einblenden" : "Loop-Liste einklappen";
+      localStorage.setItem(KEY, collapsed ? "1" : "0");
+    }
+    btn.addEventListener("click", () => {
+      collapsed = !collapsed;
+      apply();
+    });
+
+    target.parentNode.insertBefore(btn, target);
+    apply();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+
+
+<script>
+async function inspectLoopLinks(loopId) {
+  const box = document.getElementById('loopLinksBox');
+  if (!box) return;
+  box.innerHTML = `<div class="muted">Lade Links für Loop #${loopId}…</div>`;
+  const res = await fetch(`/api/loops/links?loop_id=${encodeURIComponent(loopId)}&limit=15`);
+  const data = await res.json();
+  const rows = data.links || [];
+  if (!rows.length) {
+    box.innerHTML = `<div class="muted">Keine Links für Loop #${loopId}.</div>`;
+    return;
+  }
+  box.innerHTML = `<strong>Links für Loop #${loopId}</strong><ul>` + rows.map(l =>
+    `<li><code>${l.relation}</code> · <strong>${Number(l.compat_score || 0).toFixed(3)}</strong> → #${l.dst_loop_id} ${l.dst_name || ''} ${l.dst_is_anchor ? '★' : ''}</li>`
+  ).join('') + `</ul>`;
+}
+
+async function toggleLoopAnchor(id, nextVal) {
+  const r = await fetch('/api/loops/anchor', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({id, is_anchor: Boolean(nextVal)})
+  });
+  if (r.ok) { if (typeof refreshLoops === 'function') refreshLoops(); else if (typeof loadLoops === 'function') loadLoops(); }
+}
+</script>
+
+
+<script>
+(function attachWorkerStatsAndScopedLogs() {
+  let baselineLoops = null;
+
+  function syncLogCardVisibility() {
+    const card = document.getElementById('workerLogsCard');
+    if (!card) return;
+    const activeTab = Array.from(document.querySelectorAll('button, a, [role="tab"]'))
+      .find(el => (el.textContent || '').includes('Konfiguration & Logs') && (
+        el.classList.contains('active') ||
+        el.getAttribute('aria-selected') === 'true' ||
+        getComputedStyle(el).backgroundColor.includes('37, 99, 235') ||
+        getComputedStyle(el).backgroundColor.includes('59, 130, 246')
+      ));
+    const cfgSection = Array.from(document.querySelectorAll('h2, h3, .card'))
+      .some(el => el.id !== 'workerLogsCard' && (el.textContent || '').includes('WAV-KURATION') && el.offsetParent !== null);
+    card.style.display = (activeTab || cfgSection) ? '' : 'none';
+  }
+
+  async function refreshWorkerStats() {
+    const dock = document.getElementById('topWorkersDock');
+    if (!dock) return;
+    let bar = document.getElementById('synapsWorkerStatsBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'synapsWorkerStatsBar';
+      bar.style.cssText = 'grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;padding:8px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:12px;color:#e2e8f0;';
+      dock.appendChild(bar);
+    }
+    try {
+      const res = await fetch('/api/status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const total = Number(data.loops_total ?? data.db_loops ?? data.total ?? 0);
+      if (baselineLoops === null && total > 0) baselineLoops = total;
+      const delta = baselineLoops === null ? 0 : (total - baselineLoops);
+      bar.innerHTML = `<span><strong>DB Loops:</strong> ${total}</span><span><strong>Delta (Session):</strong> ${delta >= 0 ? '+' : ''}${delta}</span><span class="muted">Logs: Tab Konfiguration &amp; Logs</span>`;
+    } catch (_) {}
+  }
+
+  window.switchWorkerLog = async function(unit) {
+    const out = document.getElementById('workerLogsOutput');
+    if (!out) return;
+    out.textContent = `Lade Logs für ${unit}…`;
+    try {
+      const r = await fetch(`/api/worker/logs?unit=${encodeURIComponent(unit)}&lines=80`, { cache: 'no-store' });
+      if (!r.ok) {
+        out.textContent = `HTTP ${r.status} beim Laden von ${unit}`;
+        return;
+      }
+      out.textContent = await r.text();
+    } catch (e) {
+      out.textContent = `Fehler beim Laden: ${e}`;
+    }
+  };
+
+  setInterval(() => {
+    syncLogCardVisibility();
+    refreshWorkerStats();
+  }, 5000);
+  setTimeout(() => {
+    syncLogCardVisibility();
+    refreshWorkerStats();
+    window.switchWorkerLog('synapsbrain-pattern-worker.service');
+  }, 400);
+  document.addEventListener('click', () => setTimeout(syncLogCardVisibility, 80));
+})();
+</script>
+
+<div class="card" id="workerLogsCard" style="margin-top:14px;">
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;">
+    <strong>Worker-Logs (separiert)</strong>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button type="button" class="btn" onclick="switchWorkerLog('synapsbrain-pattern-worker.service')">Pattern-Worker</button>
+      <button type="button" class="btn" onclick="switchWorkerLog('synapsbrain-worker.service')">WAV-Worker</button>
+      <button type="button" class="btn" onclick="switchWorkerLog('synaps-link-worker.service')">Link-Worker</button>
+    </div>
+  </div>
+  <pre id="workerLogsOutput" style="max-height:280px;overflow:auto;background:#0b1120;color:#cbd5e1;padding:10px;border-radius:6px;font-size:12px;">Wähle oben einen Worker-Log-Stream…</pre>
+</div>
+
+
+<script>
+(function bindWorkerParamsReadout() {
+  const keys = [
+    'generator_bars', 'batch_iterations', 'pattern_batch_size', 'pattern_interval_sec',
+    'loop_sleep_sec', 'keep_top', 'min_keep_reward', 'keep_per_role', 'keep_decisions',
+    'promote_enabled', 'promote_pool_limit', 'promote_top_k', 'promote_min_score',
+    'prune_low_energy_below', 'max_generated_per_cycle', 'min_per_bucket',
+    'selector_pool_size', 'selector_query_limit', 'loop_selector_enabled',
+    'loop_selector_type', 'loop_selector_style', 'loop_selector_min_energy',
+    'loop_selector_bpm_tol', 'loop_selector_mode', 'trim_trailing_silence_enabled'
+  ];
+
+  async function renderWorkerParamsGrid() {
+    const grid = document.getElementById('synapsWorkerParamsGrid');
+    if (!grid) return;
+    let cfg = null;
+    for (const url of ['/api/config', '/api/admin/config', '/api/status']) {
+      try {
+        const r = await fetch(url, { cache: 'no-store' });
+        if (!r.ok) continue;
+        const raw = await r.json();
+        cfg = raw.config || raw.admin_config || raw;
+        if (cfg && typeof cfg === 'object') break;
+      } catch (_) {}
+    }
+    if (!cfg) {
+      grid.innerHTML = '<span style="color:#94a3b8;">Keine Config-Daten erreichbar.</span>';
+      return;
+    }
+    grid.innerHTML = keys.map(k => {
+      const v = cfg[k];
+      const disp = v === undefined ? '<span style="color:#64748b;">n/a</span>' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+      return `<div style="padding:6px 8px;border-radius:6px;background:#0f172a;border:1px solid #334155;">
+        <div style="color:#94a3b8;font-size:11px;">${k}</div>
+        <div style="color:#f8fafc;font-family:monospace;word-break:break-word;">${disp}</div>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('btnRefreshWorkerParams')?.addEventListener('click', renderWorkerParamsGrid);
+  setTimeout(renderWorkerParamsGrid, 450);
+})();
+</script>
+
+
+<section id="synapsWorkerTabSection" style="display:none;margin-top:12px;">
+  <div class="card" style="margin-bottom:14px;">
+    <h3 style="margin:0 0 10px 0;">Worker-Tuning (Systemd Drop-In: zz-admin-tuning.conf)</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;">
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">iterations
+        <input id="wtIters" type="number" min="1" max="2000" value="96">
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">keep_top
+        <input id="wtKeepTop" type="number" min="0" max="5000" value="250">
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">keep_decisions
+        <input id="wtKeepDec" type="number" min="100" max="250000" value="10000">
+      </label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">sleep_sec
+        <input id="wtSleep" type="number" step="0.05" min="0" max="30" value="0.35">
+      </label>
+      <button type="button" class="btn" id="btnSaveWorkerTuning">Speichern &amp; WAV-Worker neu starten</button>
+    </div>
+    <div id="wtStatus" style="margin-top:8px;font-size:12px;color:#94a3b8;"></div>
+  </div>
+  <div id="synapsWorkerCardsHost" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-bottom:14px;"></div>
+  <div id="synapsWorkerLogsHost"></div>
+</section>
+
+
+<script>
+(function bindDedicatedWorkerTab() {
+  const section = document.getElementById('synapsWorkerTabSection');
+  if (!section) return;
+
+  function ensureWorkerTabButton() {
+    if (document.getElementById('tabBtnWorkerDedicated')) return null;
+    const cfgBtn = Array.from(document.querySelectorAll('button')).find(
+      b => (b.textContent || '').trim() === 'Konfiguration & Logs'
+    );
+    if (!cfgBtn || !cfgBtn.parentElement) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'tabBtnWorkerDedicated';
+    btn.className = cfgBtn.className;
+    btn.textContent = 'Worker';
+    btn.addEventListener('click', () => activateWorkerTab(true));
+    cfgBtn.insertAdjacentElement('afterend', btn);
+    return btn;
+  }
+
+  function collectWorkerBlocks() {
+    const host = document.getElementById('synapsWorkerCardsHost');
+    const logsHost = document.getElementById('synapsWorkerLogsHost');
+    const logCard = document.getElementById('workerLogsCard');
+    if (logCard && logsHost && logCard.parentElement !== logsHost) {
+      logCard.style.display = '';
+      logsHost.appendChild(logCard);
+    }
+    if (!host) return;
+    const needles = [
+      'synapsbrain-pattern-worker.service',
+      'synapsbrain-worker.service',
+      'synaps-link-worker.service',
+    ];
+    for (const needle of needles) {
+      const card = Array.from(document.querySelectorAll('.card, .panel, section, div')).find(el => {
+        if (!el || el === section || el.contains(section) || section.contains(el)) return false;
+        if (el.id === 'workerLogsCard' || el.id === 'synapsWorkerTabSection') return false;
+        const txt = el.textContent || '';
+        return txt.includes(needle) && (txt.includes('Restart') || txt.includes('Start')) && el.querySelector('button');
+      });
+      if (card && card.parentElement !== host) {
+        host.appendChild(card);
+      }
+    }
+    // Verwaiste Inline-Logs unter dem WAV-Worker ebenfalls in den Worker-Tab holen
+    const dock = document.getElementById('topWorkersDock');
+    if (dock && dock.children.length === 0) dock.style.display = 'none';
+  }
+
+  function isWorkerTabActive() {
+    const btn = document.getElementById('tabBtnWorkerDedicated');
+    return Boolean(btn && (btn.classList.contains('active') || btn.dataset.active === '1'));
+  }
+
+  function activateWorkerTab(show) {
+    const btn = document.getElementById('tabBtnWorkerDedicated');
+    const navParent = btn?.parentElement;
+    if (show) {
+      collectWorkerBlocks();
+      if (navParent) {
+        navParent.querySelectorAll('button').forEach(b => {
+          if (b !== btn) {
+            b.classList.remove('active');
+            b.dataset.active = '0';
+          }
+        });
+      }
+      if (btn) {
+        btn.classList.add('active');
+        btn.dataset.active = '1';
+      }
+      // Alle anderen Haupt-Sektionen nach der Nav ausblenden
+      let cur = navParent?.nextElementSibling;
+      while (cur) {
+        if (cur !== section && cur.id !== 'topWorkersDock') {
+          cur.dataset.prevDisplay = cur.style.display;
+          cur.style.display = 'none';
+        }
+        cur = cur.nextElementSibling;
+      }
+      section.style.display = '';
+      if (typeof window.switchWorkerLog === 'function') {
+        window.switchWorkerLog('synapsbrain-pattern-worker.service');
+      }
+    } else {
+      if (btn) {
+        btn.classList.remove('active');
+        btn.dataset.active = '0';
+      }
+      section.style.display = 'none';
+      let cur = navParent?.nextElementSibling;
+      while (cur) {
+        if (cur !== section && cur.dataset.prevDisplay !== undefined) {
+          cur.style.display = cur.dataset.prevDisplay;
+          delete cur.dataset.prevDisplay;
+        }
+        cur = cur.nextElementSibling;
+      }
+    }
+  }
+
+  document.getElementById('btnSaveWorkerTuning')?.addEventListener('click', async () => {
+    const st = document.getElementById('wtStatus');
+    const payload = {
+      iterations: Number(document.getElementById('wtIters')?.value || 96),
+      keep_top: Number(document.getElementById('wtKeepTop')?.value || 250),
+      keep_decisions: Number(document.getElementById('wtKeepDec')?.value || 10000),
+      sleep_sec: Number(document.getElementById('wtSleep')?.value ?? 0.35),
+      restart: true,
+    };
+    if (st) st.textContent = 'Schreibe zz-admin-tuning.conf & starte WAV-Worker neu...';
+    try {
+      const r = await fetch('/api/worker/tuning', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json();
+      if (st) st.textContent = r.ok
+        ? `OK: iterations=${data.iterations}, keep_top=${data.keep_top}, keep_decisions=${data.keep_decisions}, sleep=${data.sleep_sec}`
+        : `Fehler HTTP ${r.status}`;
+    } catch (e) {
+      if (st) st.textContent = `Fehler: ${e}`;
+    }
+  });
+
+  document.addEventListener('click', (ev) => {
+    const t = ev.target?.closest('button');
+    if (!t || t.id === 'tabBtnWorkerDedicated') return;
+    if (t.parentElement && t.parentElement.contains(document.getElementById('tabBtnWorkerDedicated'))) {
+      activateWorkerTab(false);
+    }
+  }, true);
+
+  setTimeout(() => { ensureWorkerTabButton(); collectWorkerBlocks(); }, 350);
+  setInterval(() => { ensureWorkerTabButton(); if (isWorkerTabActive()) collectWorkerBlocks(); }, 4000);
 })();
 </script>
 
@@ -3791,6 +4401,38 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 self._send_json(200, backend.get_tags_summary())
             elif parsed.path == "/api/styles":
                 self._send_json(200, backend.get_styles_state())
+            elif parsed.path == "/api/loops/links":
+                loop_id = int((qs.get("loop_id") or ["0"])[0] or 0)
+                limit = max(1, min(100, int((qs.get("limit") or ["20"])[0] or 20)))
+                if loop_id <= 0:
+                    self._send_json(400, {"ok": False, "error": "invalid loop_id"})
+                else:
+                    rows = []
+                    if backend.db_path.exists():
+                        with backend._connect_ro() as conn:
+                            tables = backend._table_names(conn)
+                            if "loop_links" in tables and "loops" in tables:
+                                cur = conn.execute(
+                                    """
+                                    SELECT l.id, l.src_loop_id, l.dst_loop_id, l.relation,
+                                           l.compat_score, l.bpm_delta, l.energy_delta, l.source,
+                                           dst.name AS dst_name, dst.loop_type AS dst_type,
+                                           dst.style AS dst_style, dst.bpm AS dst_bpm,
+                                           dst.is_anchor AS dst_is_anchor
+                                    FROM loop_links l
+                                    LEFT JOIN loops dst ON dst.id = l.dst_loop_id
+                                    WHERE l.src_loop_id = ?
+                                    ORDER BY l.compat_score DESC,
+                                        CASE l.relation
+                                            WHEN 'drum_combo' THEN 0
+                                            WHEN 'layer_pair' THEN 1
+                                            ELSE 2 END
+                                    LIMIT ?
+                                    """,
+                                    (loop_id, limit),
+                                )
+                                rows = [dict(r) for r in cur.fetchall()]
+                    self._send_json(200, {"ok": True, "loop_id": loop_id, "links": rows})
             elif parsed.path == "/api/loops/curation":
                 self._send_json(200, backend.get_curation_status())
             elif parsed.path == "/api/loops":
@@ -3798,6 +4440,37 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
                 style = str((qs.get("style") or [""])[0])
                 limit = int((qs.get("limit") or ["40"])[0])
                 self._send_json(200, backend.get_loops_overview(style=style, loop_type=ltype, limit=limit))
+            elif parsed.path == "/api/worker/logs":
+                allowed_units = {
+                    "synapsbrain-pattern-worker.service",
+                    "synapsbrain-worker.service",
+                    "synaps-link-worker.service",
+                }
+                qs = parse_qs(parsed.query or "")
+                unit = (qs.get("unit") or ["synapsbrain-pattern-worker.service"])[0]
+                if unit not in allowed_units:
+                    unit = "synapsbrain-pattern-worker.service"
+                try:
+                    lines = max(10, min(300, int((qs.get("lines") or ["80"])[0])))
+                except Exception:
+                    lines = 80
+                try:
+                    proc = subprocess.run(
+                        ["journalctl", "-u", unit, "-n", str(lines), "--no-pager", "-o", "short-iso"],
+                        capture_output=True,
+                        text=True,
+                        timeout=6.0,
+                    )
+                    output = proc.stdout if proc.returncode == 0 else (proc.stderr or proc.stdout or f"exit {proc.returncode}")
+                except Exception as exc:
+                    output = f"log error: {exc}"
+                body = output.encode("utf-8", errors="replace")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             elif parsed.path == "/api/worker/status":
                 self._send_json(200, backend.get_worker_status())
             elif parsed.path == "/api/wavs":
@@ -3839,7 +4512,24 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
             body = self._read_json_body()
-            if parsed.path == "/api/config":
+            if parsed.path == "/api/loops/anchor":
+                loop_id = int(body.get("id", 0) or 0)
+                is_anchor = 1 if body.get("is_anchor") else 0
+                if loop_id <= 0:
+                    self._send_json(400, {"ok": False, "error": "invalid loop id"})
+                    return
+                db_file = globals().get("DEFAULT_DB_PATH", "/opt/synapsBrain/data/synaps_brain.db")
+                try:
+                    conn = sqlite3.connect(str(db_file), timeout=15.0)
+                    cur = conn.execute("UPDATE loops SET is_anchor = ? WHERE id = ?", (is_anchor, loop_id))
+                    conn.commit()
+                    updated = cur.rowcount
+                    conn.close()
+                    self._send_json(200, {"ok": True, "id": loop_id, "is_anchor": is_anchor, "updated": updated})
+                except Exception as exc:
+                    self._send_json(500, {"ok": False, "error": str(exc)})
+                return
+            elif parsed.path == "/api/config":
                 updated = backend.save_config(body)
                 self._send_json(200, {"ok": True, "config": updated})
             elif parsed.path == "/api/loops/analyze":
@@ -3916,6 +4606,49 @@ def make_handler(backend: BrainAdminBackend) -> type[BaseHTTPRequestHandler]:
             elif parsed.path == "/api/telemetry/cleanup-smoke":
                 code, out = tta.cleanup_smoke(body)
                 self._send_json(code, out)
+            elif parsed.path == "/api/worker/tuning":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    data = {}
+                iters = max(1, min(2000, int(data.get("iterations", 96) or 96)))
+                keep_top = max(0, min(5000, int(data.get("keep_top", 250) or 250)))
+                keep_dec = max(100, min(250000, int(data.get("keep_decisions", 10000) or 10000)))
+                sleep_sec = max(0.0, min(30.0, float(data.get("sleep_sec", 0.35) if data.get("sleep_sec") is not None else 0.35)))
+                restart_svc = bool(data.get("restart", True))
+                dropin_path = Path("/etc/systemd/system/synapsbrain-worker.service.d/zz-admin-tuning.conf")
+                dropin_path.parent.mkdir(parents=True, exist_ok=True)
+                content = (
+                    "[Service]\n"
+                    "ExecStart=\n"
+                    f"ExecStart=/opt/synapsNEURO/.venv/bin/python -m src.self_play_learner "
+                    f"--db /opt/synapsBrain/data/synaps_brain.db --iterations {iters} "
+                    f"--keep-top {keep_top} --keep-dir /opt/synapsBrain/data/top_wavs "
+                    f"--keep-decisions {keep_dec} "
+                    f'--render-cmd "/opt/synapsNEURO/.venv/bin/python /opt/synapsDSP/scripts/render_offline.py '
+                    f'--pattern-json {{pattern_json}} --wav-out {{wav_out}}" '
+                    f"--loop --sleep {sleep_sec}\n"
+                )
+                dropin_path.write_text(content, encoding="utf-8")
+                subprocess.run(["systemctl", "daemon-reload"], check=False, timeout=10)
+                if restart_svc:
+                    subprocess.run(["systemctl", "restart", "synapsbrain-worker.service"], check=False, timeout=20)
+                body = json.dumps({
+                    "ok": True,
+                    "iterations": iters,
+                    "keep_top": keep_top,
+                    "keep_decisions": keep_dec,
+                    "sleep_sec": sleep_sec,
+                    "restarted": restart_svc,
+                }).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             elif parsed.path == "/api/worker/batch":
                 raw_iters = body.get("iterations")
                 iters = int(raw_iters) if raw_iters is not None and str(raw_iters).strip() != "" else None
