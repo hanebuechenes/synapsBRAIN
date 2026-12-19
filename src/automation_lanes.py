@@ -411,3 +411,24 @@ def record_automation_feedback(db_path: str | Path, data: dict[str, Any]) -> dic
         }
     finally:
         conn.close()
+
+
+def set_lane_flags(db_path: str, payload: dict) -> dict:
+    bundle_id = str(payload.get("bundle_id") or "").strip()
+    lane_id = str(payload.get("lane_id") or "").strip()
+    if not bundle_id or not lane_id:
+        return {"ok": False, "error": "bundle_id and lane_id required"}
+    locked = 1 if payload.get("locked") else 0
+    muted = 1 if payload.get("muted") else 0
+    enabled = 0 if muted else (1 if payload.get("enabled", True) else 0)
+    conn = sqlite3.connect(db_path, timeout=30.0)
+    try:
+        ensure_automation_schema(conn)
+        cur = conn.execute(
+            "UPDATE track_automation_lanes SET locked=?, muted=?, enabled=?, updated_at=datetime('now') WHERE bundle_id=? AND lane_id=?",
+            (locked, muted, enabled, bundle_id, lane_id),
+        )
+        conn.commit()
+        return {"ok": cur.rowcount > 0, "updated": cur.rowcount, "bundle_id": bundle_id, "lane_id": lane_id, "locked": bool(locked), "muted": bool(muted), "enabled": bool(enabled)}
+    finally:
+        conn.close()

@@ -10,6 +10,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from src.automation_proposals import generate_proposals_for_bundles
+from src.export_synapslabs_manifest import export_manifest
 from src.bundle_solver import solve_bundles
 from src.interlock_matcher import run_interlock_matching
 from src.tensor_engine import backfill_tensors_and_qd

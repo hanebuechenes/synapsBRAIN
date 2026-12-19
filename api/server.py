@@ -421,6 +421,30 @@ def read_dropins_preview() -> dict[str, str]:
     return out
 
 
+
+def set_lane_flags(db_path, payload):
+    import sqlite3
+    bid = str(payload.get("bundle_id") or "").strip()
+    lid = str(payload.get("lane_id") or "").strip()
+    if not bid or not lid:
+        return {"ok": False, "error": "bundle_id and lane_id required"}
+    locked = 1 if payload.get("locked") else 0
+    muted = 1 if payload.get("muted") else 0
+    enabled = 0 if muted else (1 if payload.get("enabled", True) else 0)
+    params = [locked]
+    params.append(muted)
+    
+    params.extend([bid, lid])
+    conn = sqlite3.connect(str(db_path), timeout=30.0)
+    try:
+        cur = conn.execute(
+            "UPDATE track_automation_lanes SET locked=?, muted=?, updated_at=datetime('now') WHERE bundle_id=? AND lane_id=?",
+            params,
+        )
+        conn.commit()
+        return {"ok": cur.rowcount > 0, "updated": cur.rowcount, "bundle_id": bid, "lane_id": lid, "locked": bool(locked), "muted": bool(muted), "enabled": bool(enabled)}
+    finally:
+        conn.close()
 class SynapsHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, directory=str(UI_DIR), **kwargs)
@@ -613,6 +637,10 @@ class SynapsHandler(SimpleHTTPRequestHandler):
             r = upsert_track_automation(DB_PATH, self._read_json())
             self._send_json(200 if r.get("ok") else 400, r)
             return
+        if parsed.path == "/api/track/automation/flags":
+            r = set_lane_flags(str(DB_PATH), self._read_json())
+            self._send_json(200 if r.get("ok") else 400, r)
+            return
         if parsed.path == "/api/track/automation/feedback":
             r = record_automation_feedback(DB_PATH, self._read_json())
             self._send_json(200 if r.get("ok") else 400, r)
@@ -652,6 +680,10 @@ class SynapsHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/track/automation":
             r = upsert_track_automation(DB_PATH, self._read_json())
+            self._send_json(200 if r.get("ok") else 400, r)
+            return
+        if parsed.path == "/api/track/automation/flags":
+            r = set_lane_flags(DB_PATH, self._read_json())
             self._send_json(200 if r.get("ok") else 400, r)
             return
         if parsed.path == "/api/track/automation/feedback":
