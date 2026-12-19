@@ -295,6 +295,7 @@ def _select_db_loop(
     target_bars: int | None = None,
     manifest_source: str = "live",
     bundle_id: str | None = None,
+    used_loop_ids: set[int] | None = None,
 ) -> dict[str, Any] | None:
     cfg = _load_admin_cfg()
     q_limit = max(16, min(500, int(cfg.get("selector_query_limit", 64) or 64)))
@@ -335,7 +336,15 @@ def _select_db_loop(
                         by_id = {int(dict(r).get("id") or -1): dict(r) for r in rows}
                         ordered = [by_id[lid] for lid in m_ids if lid in by_id]
                         if ordered:
-                            return ordered[int(idx) % len(ordered)]
+                            cand_ord = ordered
+                            if used_loop_ids:
+                                fresh_ord = [r for r in ordered if int(r.get("id") or 0) not in used_loop_ids]
+                                if fresh_ord:
+                                    cand_ord = fresh_ord
+                            chosen_ord = cand_ord[(abs(int(seed)) + int(idx)) % len(cand_ord)]
+                            if used_loop_ids is not None and chosen_ord.get("id") is not None:
+                                used_loop_ids.add(int(chosen_ord["id"]))
+                            return chosen_ord
                     except Exception:
                         pass
             def _score_loop(rec: dict[str, Any]) -> tuple[float, float, int]:
@@ -366,9 +375,19 @@ def _select_db_loop(
                 bar_pen, bpm_diff, _ = _score_loop(rec)
                 return (graph_prio, bar_pen, bpm_diff, rid)
             ranked = sorted(matches, key=_ranked_key)
-            pool_size = min(len(ranked), p_limit)
+            pool = ranked[:p_limit] if p_limit > 0 else ranked
+            if used_loop_ids:
+                fresh = [r for r in pool if int(r.get("id") or 0) not in used_loop_ids]
+                if not fresh:
+                    fresh = [r for r in ranked if int(r.get("id") or 0) not in used_loop_ids]
+                if fresh:
+                    pool = fresh
+            pool_size = len(pool)
             offset = (abs(int(seed)) + int(idx)) % pool_size
-            return ranked[offset]
+            chosen = pool[offset]
+            if used_loop_ids is not None and chosen.get("id") is not None:
+                used_loop_ids.add(int(chosen["id"]))
+            return chosen
     return None
 
 
@@ -436,7 +455,12 @@ def _map_loop_events_to_pattern(
             midi_val = max(24, min(108, midi_val))
             tick = mapped_step * ticks_per_step
             dur_ticks = max(ticks_per_step // 2, int(round(dur_steps * ticks_per_step)))
-            if role == "dub_chord":
+            _ltype = str(loop_rec.get("loop_type") or "").strip().lower()
+            _lname = str(loop_rec.get("name") or "").strip().lower()
+            _is_bass_or_drum = (_ltype in ("bassline", "bass", "kick", "drum", "perc", "rhythm")) or any(
+                t in _lname for t in ("bass", "kick", "hat", "snare", "clap", "perc", "drum")
+            )
+            if is_pitched and role == "dub_chord" and not _is_bass_or_drum:
                 for voice_idx, iv in enumerate([0, 3, 7]):
                     v_midi = max(24, min(108, midi_val + iv))
                     notes.append({
@@ -467,6 +491,7 @@ def _generate_single_candidate(
     context: dict[str, Any],
     goal_profile: str,
     learned_scores: dict[str, dict[str, float]] | None = None,
+    used_loop_ids: set[int] | None = None,
 ) -> dict[str, Any]:
     rng = random.Random((int(seed) * 1000003) + (idx + 1) * 7919)
 
@@ -606,6 +631,7 @@ def _generate_single_candidate(
         target_bars=bars,
         manifest_source=str(project.get("manifest_source") or "live"),
         bundle_id=str(project.get("bundle_id") or "").strip() or None,
+        used_loop_ids=used_loop_ids,
     )
     loop_bonus = 0.0
     if picked_loop is not None:
@@ -997,6 +1023,7 @@ def plan_track(
     default_goal_profile: str = "balanced",
     db_path: Path = DEFAULT_DB_PATH,
 ) -> tuple[int, dict[str, Any]]:
+    used_loop_ids: set[int] = set()
     version = payload.get("protocol_version", 1)
     if version != 1:
         return 400, {
@@ -1046,6 +1073,7 @@ def plan_track(
         structure_plan = _build_structure_plan(rng, context.get("sections") or [], goal_profile)
         candidates: list[dict[str, Any]] = []
     else:
+        used_loop_ids: set[int] = set()
         candidates = [
             _generate_single_candidate(
                 idx=i,
@@ -1056,6 +1084,7 @@ def plan_track(
                 context=context,
                 goal_profile=goal_profile,
                 learned_scores=learned_scores,
+                used_loop_ids=used_loop_ids,
             )
             for i in range(variant_count)
         ]
