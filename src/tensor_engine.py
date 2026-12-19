@@ -357,7 +357,7 @@ def compute_shadow_scores(
     return out
 
 
-def backfill_tensors_and_qd(db_path: str | Path, limit: int = 300) -> dict[str, Any]:
+def backfill_tensors_and_qd(db_path: str | Path, limit: int = 1500) -> dict[str, Any]:
     p = Path(db_path)
     if not p.exists():
         return {"ok": False, "error": "db missing"}

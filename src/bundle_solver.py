@@ -136,13 +136,13 @@ def solve_bundles(
     try:
         ensure_bundle_schema(conn)
         loop_rows = conn.execute(
-            """
-            SELECT id, name, loop_type, style, bpm, bars, energy_score
-            FROM loops
-            ORDER BY id DESC
-            LIMIT 400
-            """
-        ).fetchall()
+                """
+                SELECT id, name, loop_type, style, bpm, bars, energy_score
+                FROM loops
+                ORDER BY (CASE WHEN loop_type IN ('melody', 'chord_stab') THEN 0 ELSE 1 END), id DESC
+                LIMIT 2500
+                """
+            ).fetchall()
         if not loop_rows:
             return {"ok": False, "error": "no loops"}
 
@@ -186,7 +186,7 @@ def solve_bundles(
         written = 0
         top_out = []
 
-        for idx in range(max(1, min(120, int(limit_bundles)))):
+        for idx in range(max(1, min(500, int(limit_bundles)))):
             target_bars = target_bars_cycle[idx % len(target_bars_cycle)]
             cur_r = rhythms[idx % len(rhythms)]
             cur_b = rng.choice(basses) if basses != [None] else None
@@ -198,7 +198,7 @@ def solve_bundles(
 
             # Simulated Annealing über Rollen-Kandidaten
             temp_start, temp_end = 0.25, 0.01
-            steps = max(20, min(1200, int(annealing_steps)))
+            steps = max(20, min(2400, int(annealing_steps)))
             for step in range(steps):
                 t = temp_start * ((temp_end / temp_start) ** (step / max(1, steps - 1)))
                 cand_r = rng.choice(rhythms) if rng.random() < 0.25 else cur_r

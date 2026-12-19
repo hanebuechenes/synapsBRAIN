@@ -584,7 +584,7 @@ def _load_steering_profile(db_path: Path, profile_id: str | None) -> dict[str, A
     if not profile_id:
         return None
     try:
-        conn = sqlite3.connect(str(db_path), timeout=5.0)
+        conn = sqlite3.connect(str(db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             """SELECT profile_id, bpm_min, bpm_max, bpm_target, explore_rate, wildcard_rate, preserve_preset, config_json
@@ -626,7 +626,7 @@ def _load_param_hints(db_path: Path, candidates: list[dict[str, Any]], limit: in
         if (c.get("module_name") or c.get("role"))
     })
     try:
-        conn = sqlite3.connect(str(db_path), timeout=3.0)
+        conn = sqlite3.connect(str(db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         try:
             if modules:
@@ -684,7 +684,7 @@ def _score_candidates_with_steering(
     rollups_by_loop: dict[int, float] = {}
 
     try:
-        conn = sqlite3.connect(str(db_path), timeout=5.0)
+        conn = sqlite3.connect(str(db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         ph = ",".join("?" for _ in loop_ids)
         for r in conn.execute(
@@ -780,7 +780,7 @@ def _drum_combo_ids(db_path: Path, loop_ids: list[int]) -> set[int]:
     import sqlite3
     placeholders = ",".join("?" for _ in loop_ids)
     try:
-        conn = sqlite3.connect(str(db_path), timeout=5.0)
+        conn = sqlite3.connect(str(db_path), timeout=30.0)
         rows = conn.execute(
             f"""
             SELECT DISTINCT dst_loop_id

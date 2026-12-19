@@ -1,0 +1,52 @@
+{
+  "schema_version": "synaps.labs_manifest.v1",
+  "profile": "dub_techno_64",
+  "generated_at": 1797677339,
+  "bundles": [
+    {
+      "bundle_id": "bnd_64b_6519_6323_6700_4",
+      "bars": 64,
+      "bpm": 128.0,
+      "style": "dub_techno",
+      "score": 0.8996,
+      "deterministic_hash": "aecea0b5a630aceb",
+      "automation_lanes": []
+    },
+    {
+      "bundle_id": "bnd_64b_6522_6445_6700_5",
+      "bars": 64,
+      "bpm": 128.0,
+      "style": "dub_techno",
+      "score": 0.8881,
+      "deterministic_hash": "90d6af42ce47ceb0",
+      "automation_lanes": []
+    },
+    {
+      "bundle_id": "bnd_64b_6527_6138_6923_4",
+      "bars": 64,
+      "bpm": 128.0,
+      "style": "dub_techno",
+      "score": 0.8823,
+      "deterministic_hash": "2b1480a267ed8438",
+      "automation_lanes": []
+    },
+    {
+      "bundle_id": "bnd_64b_6526_6167_4445_7",
+      "bars": 64,
+      "bpm": 126.0,
+      "style": "dub_techno",
+      "score": 0.8723,
+      "deterministic_hash": "9d9ae89bf763df96",
+      "automation_lanes": []
+    },
+    {
+      "bundle_id": "bnd_64b_6777_4231_105_1",
+      "bars": 64,
+      "bpm": 122.0,
+      "style": "dub_techno",
+      "score": 0.8656,
+      "deterministic_hash": "22966c2810caa779",
+      "automation_lanes": []
+    }
+  ]
+}

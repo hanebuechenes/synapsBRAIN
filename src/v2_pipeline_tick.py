@@ -20,9 +20,9 @@ from src.tensor_engine import backfill_tensors_and_qd
 
 def run_tick(db_path: str = "/opt/synapsBrain/data/synaps_brain.db") -> dict:
     t0 = time.time()
-    t_res = backfill_tensors_and_qd(db_path, limit=300)
+    t_res = backfill_tensors_and_qd(db_path, limit=1500)
     i_res = run_interlock_matching(db_path, limit_loops=160)
-    b_res = solve_bundles(db_path, limit_bundles=24, annealing_steps=200)
+    b_res = solve_bundles(db_path, limit_bundles=120, annealing_steps=800)
     p_res = generate_proposals_for_bundles(db_path, limit_bundles=12)
     export_manifest_res = None
     try:

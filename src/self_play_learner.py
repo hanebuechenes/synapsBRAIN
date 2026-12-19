@@ -766,6 +766,18 @@ def passes_symbolic_precheck(
     return True, "ok", meta
 
 
+def _exec_locked(conn, sql, params=(), retries=6):
+    for i in range(retries):
+        try:
+            return conn.execute(sql, params)
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e).lower() and "busy" not in str(e).lower():
+                raise
+            if i == retries - 1:
+                raise
+            time.sleep(min(2.0, 0.2 * (2 ** i)))
+
+
 def curate_loops_cycle(
     db_path: str | Path,
     min_per_bucket: int = 3,
@@ -784,7 +796,9 @@ def curate_loops_cycle(
     pruned = 0
     generated = 0
 
-    conn = sqlite3.connect(str(p_db), timeout=15.0)
+    conn = sqlite3.connect(str(p_db), timeout=30.0)
+    conn.execute("PRAGMA busy_timeout=30000;")
+    conn.execute("PRAGMA journal_mode=WAL;"); conn.execute("PRAGMA synchronous=NORMAL;"); conn.execute("PRAGMA wal_autocheckpoint=1000;")
     try:
         ensure_loops_schema(conn)
         rows = conn.execute(
@@ -819,12 +833,37 @@ def curate_loops_cycle(
                 new_energy = float(feat.energy_score)
                 new_type = feat.loop_type
                 new_style = feat.style
+                sig_conflict = False
+                if new_sig and new_sig != sig:
+                    if new_sig in seen_sigs:
+                        sig_conflict = True
+                    else:
+                        holder = conn.execute(
+                            "SELECT id FROM loops WHERE pattern_sig=? AND id!=? LIMIT 1",
+                            (new_sig, int(row_id)),
+                        ).fetchone()
+                        if holder is not None:
+                            sig_conflict = True
+
+                if sig_conflict:
+                    b_key_c = (str(new_style or style or "deep_techno"), str(new_type or ltype or "bassline"))
+                    bucket_counts[b_key_c] = bucket_counts.get(b_key_c, 0) + 1
+                    candidates_to_delete.append((int(row_id), b_key_c[0], b_key_c[1], "duplicate_sig"))
+                    continue
+
                 if (new_sig != sig) or (abs(new_energy - float(energy or 0.0)) > 1e-4) or (new_type != ltype) or (new_style != style):
-                    conn.execute(
-                        "UPDATE loops SET loop_type=?, style=?, energy_score=?, pattern_sig=?, payload_json=? WHERE id=?",
-                        (new_type, new_style, new_energy, new_sig, json.dumps(norm_pl), int(row_id)),
-                    )
-                    reanalyzed += 1
+                    try:
+                        _exec_locked(
+                            conn,
+                            "UPDATE loops SET loop_type=?, style=?, energy_score=?, pattern_sig=?, payload_json=? WHERE id=?",
+                            (new_type, new_style, new_energy, new_sig, json.dumps(norm_pl), int(row_id)),
+                        )
+                        reanalyzed += 1
+                    except sqlite3.IntegrityError:
+                        b_key_c = (str(new_style or style or "deep_techno"), str(new_type or ltype or "bassline"))
+                        bucket_counts[b_key_c] = bucket_counts.get(b_key_c, 0) + 1
+                        candidates_to_delete.append((int(row_id), b_key_c[0], b_key_c[1], "duplicate_sig"))
+                        continue
                 ltype, style, energy, sig = new_type, new_style, new_energy, new_sig
 
             b_key = (str(style or "deep_techno"), str(ltype or "bassline"))
@@ -841,14 +880,21 @@ def curate_loops_cycle(
         for row_id, b_style, b_type, reason in candidates_to_delete:
             b_key = (b_style, b_type)
             if bucket_counts.get(b_key, 0) > max(1, int(min_per_bucket)):
-                conn.execute("DELETE FROM loops WHERE id=? AND COALESCE(is_anchor, 0) = 0", (row_id,))
+                _exec_locked(conn, "DELETE FROM loops WHERE id=? AND COALESCE(is_anchor, 0) = 0", (row_id,))
                 bucket_counts[b_key] -= 1
                 if reason == "duplicate_sig":
                     deduped += 1
                 else:
                     pruned += 1
 
-        conn.commit()
+        for _attempt in range(5):
+            try:
+                conn.commit()
+                break
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc).lower() or _attempt == 4:
+                    raise
+                time.sleep(0.25 * (_attempt + 1))
     finally:
         conn.close()
 
@@ -882,9 +928,18 @@ def curate_loops_cycle(
 
     # Erst Beats/Phrasen über alle aktiven Stile aufbauen, danach Melodie/Harmonie ergänzen
     bar_cycle = (2, 4, 8, 16)
+    _slot = int(time.time() // 60) % len(bar_cycle)
+    _melody_first = (int(time.time() // 60) % 2) == 0
     ordered_passes = (
-        ("beat_phrase", beat_phrase_roles, bar_cycle[int(time.time() // 60) % len(bar_cycle)]),
-        ("melody_harmony", melody_harmony_roles, bar_cycle[(int(time.time() // 60) + 1) % len(bar_cycle)]),
+        (
+            ("melody_harmony", melody_harmony_roles, bar_cycle[(_slot + 1) % len(bar_cycle)]),
+            ("beat_phrase", beat_phrase_roles, bar_cycle[_slot]),
+        )
+        if _melody_first
+        else (
+            ("beat_phrase", beat_phrase_roles, bar_cycle[_slot]),
+            ("melody_harmony", melody_harmony_roles, bar_cycle[(_slot + 1) % len(bar_cycle)]),
+        )
     )
     for group_name, grp_roles, grp_bars in ordered_passes:
         if generated >= max_generated_per_cycle:

@@ -15,7 +15,10 @@ class BrainStorage:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.max_db_bytes = max_db_mb * 1024 * 1024
         self._lock = threading.Lock()
-        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self._conn = sqlite3.connect(str(self.db_path), timeout=30.0, check_same_thread=False)
+        self._conn.execute("PRAGMA busy_timeout=30000;")
+        self._conn.execute("PRAGMA journal_mode=WAL;")
+        self._conn.execute("PRAGMA synchronous=NORMAL;")
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 

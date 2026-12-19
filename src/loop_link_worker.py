@@ -162,7 +162,7 @@ def run_batch(db_path: Path, state_path: Path, batch_size: int = 80, cand_pool: 
             SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, root_note, scale, energy_score, is_anchor, payload_json
             FROM loops
             WHERE id > ?
-            ORDER BY is_anchor DESC, id ASC
+            ORDER BY id ASC
             LIMIT ?
             """,
             (last_id, batch_size),
@@ -172,9 +172,9 @@ def run_batch(db_path: Path, state_path: Path, batch_size: int = 80, cand_pool: 
             last_id = 0
             sources = conn.execute(
                 """
-                SELECT id, name, loop_type, style, bpm, root_note, scale, energy_score, is_anchor
+                SELECT id, name, loop_type, style, bpm, bars, steps_per_bar, root_note, scale, energy_score, is_anchor, payload_json
                 FROM loops
-                ORDER BY is_anchor DESC, id ASC
+                ORDER BY id ASC
                 LIMIT ?
                 """,
                 (batch_size,),

@@ -21,7 +21,7 @@
   "loop_selector_style": "deep_techno",
   "loop_selector_min_energy": 0.25,
   "loop_selector_bpm_tol": 6,
-  "loop_selector_mode": "top_energy",
+  "loop_selector_mode": "diverse",
   "trim_trailing_silence_enabled": false,
   "quarantine_threshold": 3,
   "quarantine_cooldown_sec": 900.0,
