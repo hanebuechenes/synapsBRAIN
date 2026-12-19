@@ -251,38 +251,56 @@ def _resolve_manifest_loop_ids(db_path: Path, manifest_source: str, bundle_id: s
         bundles = data.get("bundles") or []
     except Exception:
         return []
-    target_ids: list[str] = []
-    if bundle_id:
-        target_ids = [bundle_id.strip()]
-    else:
-        for b in bundles:
-            if not isinstance(b, dict):
-                continue
-            bid = str(b.get("bundle_id") or "").strip()
-            bst = str(b.get("style") or "").strip().lower()
-            if bid and (not style or bst == style):
-                target_ids.append(bid)
-        if not target_ids:
-            target_ids = [str(b.get("bundle_id") or "").strip() for b in bundles if isinstance(b, dict) and b.get("bundle_id")]
-    if not target_ids:
-        return []
-    loop_ids: list[int] = []
-    try:
-        conn = sqlite3.connect(str(db_path))
-        ph = ",".join("?" for _ in target_ids)
-        rows = conn.execute(
-            f"SELECT rhythm_loop_id, bass_loop_id, harmonic_loop_id, control_loop_id FROM track_bundles WHERE bundle_id IN ({ph})",
-            target_ids,
-        ).fetchall()
-        conn.close()
-        for r in rows:
-            for lid in r:
-                if lid is not None and int(lid) not in loop_ids:
-                    loop_ids.append(int(lid))
-    except Exception:
-        return []
-    return loop_ids
 
+    st_filter = (style or "").strip().lower()
+    bid_filter = (bundle_id or "").strip()
+    selected: list[dict] = []
+    for b in bundles:
+        if not isinstance(b, dict):
+            continue
+        bid = str(b.get("bundle_id") or "").strip()
+        bst = str(b.get("style") or "").strip().lower()
+        if bid_filter:
+            if bid == bid_filter:
+                selected.append(b)
+        elif not st_filter or bst == st_filter:
+            selected.append(b)
+    if not selected and not bid_filter:
+        selected = [b for b in bundles if isinstance(b, dict)]
+
+    loop_ids: list[int] = []
+    fallback_bundle_ids: list[str] = []
+    for b in selected:
+        raw_lids = b.get("loop_ids")
+        if isinstance(raw_lids, list) and raw_lids:
+            for lid in raw_lids:
+                try:
+                    iv = int(lid)
+                except (TypeError, ValueError):
+                    continue
+                if iv not in loop_ids:
+                    loop_ids.append(iv)
+        else:
+            bid = str(b.get("bundle_id") or "").strip()
+            if bid:
+                fallback_bundle_ids.append(bid)
+
+    if fallback_bundle_ids:
+        try:
+            conn = sqlite3.connect(str(db_path))
+            ph = ",".join("?" for _ in fallback_bundle_ids)
+            rows = conn.execute(
+                f"SELECT rhythm_loop_id, bass_loop_id, harmonic_loop_id, control_loop_id FROM track_bundles WHERE bundle_id IN ({ph})",
+                fallback_bundle_ids,
+            ).fetchall()
+            conn.close()
+            for r in rows:
+                for lid in r:
+                    if lid is not None and int(lid) not in loop_ids:
+                        loop_ids.append(int(lid))
+        except Exception:
+            pass
+    return loop_ids
 
 def _select_db_loop(
     *,
@@ -759,6 +777,36 @@ def _resolve_voice_dsp(
                     preset = _pick_registry_preset(conn, mod)
                     return mod, preset, "wav_eval_sig"
 
+            # 1b. Rollen- & Profil-Evidenz aus WAV-Evaluierungen (Bayesian smoothed)
+            if "dsp_module" in cols and "role" in cols:
+                role_rows = conn.execute(
+                    """
+                    SELECT w.dsp_module,
+                           COUNT(*) AS n,
+                           SUM(COALESCE(w.reward_score, 0.0)) AS sum_r,
+                           AVG(COALESCE(w.reward_score, 0.0)) AS avg_r
+                    FROM wav_evaluations w
+                    JOIN dsp_module_registry m ON m.module_name = w.dsp_module
+                    WHERE m.quarantined = 0
+                      AND w.role = ?
+                      AND w.dsp_module IS NOT NULL AND w.dsp_module != ''
+                    GROUP BY w.dsp_module
+                    HAVING n >= 15
+                    """,
+                    (voice_role,),
+                ).fetchall()
+                if role_rows:
+                    prior_m = 25.0
+                    prior_r = 0.72
+                    best = max(
+                        role_rows,
+                        key=lambda r: (float(r["sum_r"] or 0.0) + prior_m * prior_r)
+                        / (float(r["n"] or 0) + prior_m),
+                    )
+                    mod = str(best["dsp_module"])
+                    preset = _pick_registry_preset(conn, mod)
+                    return mod, preset, "wav_eval_role"
+
             # 2. Fallback: Registry nach Rolle und Style filtern
             mods = conn.execute(
                 "SELECT module_name, roles_json, presets_json FROM dsp_module_registry WHERE quarantined = 0"
@@ -792,15 +840,39 @@ def _resolve_voice_dsp(
     return mod, preset, "static_fallback"
 
 def _pick_registry_preset(conn, module_name: str) -> str | None:
-    import json as _json
-    row = conn.execute(
-        "SELECT presets_json FROM dsp_module_registry WHERE module_name = ?",
-        (module_name,),
-    ).fetchone()
-    if not row:
-        return None
-    presets = _json.loads(row["presets_json"] or "[]")
-    return presets[0] if presets else None
+    try:
+        row = conn.execute(
+            "SELECT presets_json FROM dsp_module_registry WHERE module_name = ? AND quarantined = 0",
+            (module_name,),
+        ).fetchone()
+        if row and row[0]:
+            import json as _json
+            presets = _json.loads(row[0])
+            if isinstance(presets, list) and presets:
+                for pr in presets:
+                    if pr:
+                        return str(pr)
+    except Exception:
+        pass
+
+    # Fallback: bekannte Preset-JSONs nach Modulnamen durchsuchen
+    search_roots = [
+        Path("/opt/synapsBrain/data"),
+        Path("/opt/synapsBrain/presets"),
+        Path("/opt/synapsDSP"),
+    ]
+    mod_l = (module_name or "").strip().lower()
+    if mod_l:
+        for root in search_roots:
+            if not root.exists():
+                continue
+            try:
+                for f in root.rglob("*.json"):
+                    if mod_l in f.stem.lower():
+                        return f.stem
+            except Exception:
+                continue
+    return "default"
 
 # --- STEERING_TAG_SCORING_HELPER ---
 def _load_steering_profile(db_path: Path, profile_id: str | None) -> dict[str, Any] | None:

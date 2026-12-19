@@ -335,6 +335,46 @@ class BrainHub:
                 elif path == "/v1/telemetry/batch":
                     status_code, out = ingest_telemetry_batch(data)
                     self._send_json(status_code, out)
+                elif path == "/api/track/bundle/pin":
+                    payload_obj = data if isinstance(data, dict) else {}
+                    bid = str(payload_obj.get("bundle_id") or "").strip()
+                    reason = str(payload_obj.get("reason") or "accepted_in_synapsTRACK").strip()
+                    if not bid or not bid.startswith("bnd_"):
+                        self._send_json(400, {"status": "error", "error": "invalid bundle_id"})
+                        return
+                    now = time.time()
+                    db_file = getattr(hub, "db_path", None) or "/opt/synapsBrain/data/synaps_brain.db"
+                    import sqlite3 as _sqlite3
+                    conn = _sqlite3.connect(str(db_file), timeout=15.0)
+                    try:
+                        conn.execute(
+                            "CREATE TABLE IF NOT EXISTS pinned_bundles ("
+                            "bundle_id TEXT PRIMARY KEY, reason TEXT DEFAULT '', pinned_at REAL DEFAULT 0)"
+                        )
+                        conn.execute(
+                            "INSERT OR REPLACE INTO pinned_bundles (bundle_id, reason, pinned_at) VALUES (?, ?, ?)",
+                            (bid, reason, now),
+                        )
+                        try:
+                            conn.execute(
+                                "INSERT INTO brain_decisions (ts, goal_profile, novelty, stability, reward, control_json) "
+                                "VALUES (?, ?, ?, ?, ?, ?)",
+                                (
+                                    now,
+                                    str(payload_obj.get("goal_profile") or "balanced"),
+                                    0.0,
+                                    1.0,
+                                    1.0,
+                                    json.dumps({"event": "bundle_accepted", "bundle_id": bid, "reason": reason}),
+                                ),
+                            )
+                        except _sqlite3.Error:
+                            pass
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    self._send_json(200, {"status": "ok", "pinned": bid, "reason": reason})
+                    return
                 elif path == "/api/track/plan":
                     status_code, out = plan_track(data, default_goal_profile=hub.engine.goal_profile)
                     if status_code == 200 and out.get("status") == "ok":
