@@ -146,10 +146,22 @@ def query_status() -> dict[str, Any]:
     return out
 
 
+def _attach_loop_automation_api(db_path, rows):
+    import sys
+    src_dir = str(Path(__file__).resolve().parent.parent / 'src')
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    try:
+        from admin_panel import AdminBackend
+        return AdminBackend._attach_loop_automation(db_path, rows)
+    except Exception:
+        return rows
+
 def query_loops(loop_type: str = "", style: str = "", bars: str = "", limit: int = 120) -> list[dict[str, Any]]:
     conn = _ro_conn()
     if not conn:
-        return []
+        _rows = []
+        return _attach_loop_automation_api(DB_PATH, _rows) if isinstance(_rows, list) else _rows
     try:
         sql = "SELECT id, name, loop_type, style, bpm, bars, energy_score FROM loops WHERE 1=1"
         params: list[Any] = []
@@ -165,7 +177,7 @@ def query_loops(loop_type: str = "", style: str = "", bars: str = "", limit: int
         sql += " ORDER BY id DESC LIMIT ?"
         params.append(max(1, min(500, limit)))
         rows = conn.execute(sql, params).fetchall()
-        return [
+        _rows = [
             {
                 "id": r[0],
                 "name": r[1],
@@ -177,6 +189,7 @@ def query_loops(loop_type: str = "", style: str = "", bars: str = "", limit: int
             }
             for r in rows
         ]
+        return _attach_loop_automation_api(DB_PATH, _rows) if isinstance(_rows, list) else _rows
     finally:
         conn.close()
 
