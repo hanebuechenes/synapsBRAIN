@@ -188,12 +188,51 @@ function renderWorkers(root) {
   root.querySelector('#btnSaveTuningBoth')?.addEventListener('click', () => saveTuning(true));
 }
 
+
+window.toggleLaneLock = async function(bundleId, laneId, nextLocked) {
+  await api('/api/track/automation/flags', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bundle_id: bundleId, lane_id: laneId, locked: !!nextLocked })
+  });
+  if (typeof loadLoops === 'function') await loadLoops();
+};
+
+window.toggleLaneMute = async function(bundleId, laneId, nextEnabled) {
+  await api('/api/track/automation/flags', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bundle_id: bundleId, lane_id: laneId, enabled: !!nextEnabled })
+  });
+  if (typeof loadLoops === 'function') await loadLoops();
+};
+
+function renderAutomationLanes(loopObj) {
+  const auto = loopObj && loopObj.automation;
+  const subs = (auto && auto.sub_tracks) || [];
+  if (!subs.length) return '';
+  const bid = String(auto.bundle_id || '');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return '<div class="auto-lanes" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">' + subs.map(s => {
+    const lid = String(s.lane_id || '');
+    const role = esc(s.track_role || '');
+    const locked = !!s.locked;
+    const enabled = s.enabled !== false;
+    const fb = s.latest_feedback ? `fb:${esc(s.latest_feedback.score ?? s.latest_feedback.status ?? 'ok')}` : (enabled ? 'on' : 'muted');
+    return `<span class="pill" style="border-color:${locked ? '#f59e0b' : '#334155'};">` +
+      `${esc(lid)} <span class="muted">[${role} · ${fb}]</span> ` +
+      `<button class="btn" type="button" onclick="toggleLaneLock('${esc(bid)}','${esc(lid)}',${!locked})">${locked ? 'unlock' : 'lock'}</button>` +
+      `<button class="btn" type="button" onclick="toggleLaneMute('${esc(bid)}','${esc(lid)}',${!enabled})">${enabled ? 'mute' : 'unmute'}</button>` +
+      `</span>`;
+  }).join('') + '</div>';
+}
+
 function renderLoops(root) {
   const c = state.config || {};
   const activeBars = new Set((c.generator_bars || [2, 4, 8, 16, 32, 64]).map(Number));
   const f = state.loopFilter;
   const rows = (state.loops || []).map(l =>
-    `<tr><td>${l.id}</td><td>${l.name || ''}</td><td>${l.loop_type}</td><td>${l.style}</td><td>${l.bpm ?? ''}</td><td>${l.bars}</td><td>${Number(l.energy_score || 0).toFixed(3)}</td></tr>`
+    `<tr><td>${l.id}</td><td>${l.name || ''}</td><td>${l.loop_type}</td><td>${l.style}</td><td>${l.bpm ?? ''}</td><td>${l.bars}</td><td>${Number(l.energy_score || 0).toFixed(3)}${renderAutomationLanes(l)}</td></tr>`
   ).join('');
 
   root.innerHTML = `
