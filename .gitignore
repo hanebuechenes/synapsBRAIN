@@ -15,3 +15,4 @@ backups_archive/
 src_bak_archive/
 *.pre_merge_bak
 *.db.bak*
+data/link_worker_state.json
