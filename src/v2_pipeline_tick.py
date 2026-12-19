@@ -51,6 +51,7 @@ def run_tick(db_path: str = "/opt/synapsBrain/data/synaps_brain.db") -> dict:
             "lanes_saved": p_res.get("lanes_saved", 0),
             "lanes_skipped_locked": p_res.get("lanes_skipped_locked", 0),
         },
+        "export_manifest": export_manifest_res,
     }
 
 
