@@ -152,8 +152,11 @@ def _attach_loop_automation_api(db_path, rows):
     if src_dir not in sys.path:
         sys.path.insert(0, src_dir)
     try:
-        from admin_panel import AdminBackend
-        return AdminBackend._attach_loop_automation(db_path, rows)
+        import admin_panel
+        backend_cls = getattr(admin_panel, 'BrainAdminBackend', None) or getattr(admin_panel, 'AdminBackend', None)
+        if backend_cls is None:
+            return rows
+        return backend_cls._attach_loop_automation(db_path, rows)
     except Exception:
         return rows
 
